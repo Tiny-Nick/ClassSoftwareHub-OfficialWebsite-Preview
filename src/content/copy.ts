@@ -14,6 +14,15 @@ export const copy = {
       { label: '线路二', url: 'https://classsoftwarehub.us.ci', host: 'classsoftwarehub.us.ci' },
     ],
   },
+  /* 文档站：站内不再内置正文，全站「文档」入口统一引用此处。
+     url 末尾保留斜杠，供旧链接按相对地址拼接。 */
+  docsSite: {
+    url: 'https://docs.classsoftwarehub.cn/',
+    action: '前往文档站',
+    movedTitle: '文档已迁至独立文档站',
+    movedNote: '站内文档不再更新；使用说明、常见问题与开发文档统一在文档站查阅。',
+    backHome: '返回首页',
+  },
   nav: {
     home: '首页',
     download: '下载',
@@ -319,115 +328,6 @@ export const copy = {
         text: '各仓库的构建与运行说明见各自 README。',
       },
     ],
-  },
-  docs: {
-    title: '文档',
-    hero: {
-      titlePre: 'ClassSoftwareHub ',
-      titleHl: '文档',
-      lede: '面向电教委的软件下载站与课堂工具箱：网页端、桌面端与 Windows 7 兼容版的完整使用说明。',
-      startAction: '开始使用',
-      webAction: '官网',
-      githubAction: 'GitHub 仓库',
-    },
-    welcome:
-      '欢迎来到 ClassSoftwareHub 文档。这里汇总了网页端、桌面端与 Windows 7 兼容版的使用说明、常见问题与开发文档，内容随文档仓库同步更新。',
-    quickStart: {
-      title: '开始使用',
-      items: [
-        { key: 'web', label: '快速上手（网页端）', desc: '浏览器打开即用，无需安装与登录。' },
-        { key: 'download', label: '下载与安装', desc: '桌面版提供安装版与便携版，Windows 7 另有兼容版。' },
-      ],
-    },
-    catalogTitle: '目录',
-    catalogNote: '本文档包含以下部分：',
-    groups: [
-      {
-        label: '入门',
-        desc: '产品的整体介绍与四种形态。',
-        items: [{ key: 'overview', label: '概览' }],
-      },
-      {
-        label: '使用文档',
-        desc: '网页端、桌面端、Windows 7 版与 Windows 10 专章。',
-        items: [
-          { key: 'web', label: '网页端' },
-          { key: 'desktop', label: '桌面端' },
-          { key: 'win7', label: 'Windows 7 版' },
-          { key: 'win10', label: 'Windows 10 专章' },
-        ],
-      },
-      {
-        label: '常见问题',
-        desc: '基本设置、IPC URL、启动问题与常见问题。',
-        items: [
-          { key: 'faq', label: '常见问题' },
-          { key: 'basic-settings', label: '基本设置' },
-          { key: 'ipc-url', label: 'IPC URL' },
-          { key: 'startup-issues', label: '启动问题' },
-        ],
-      },
-      {
-        label: '维护与排错',
-        desc: '管理员手册与故障排查。',
-        items: [
-          { key: 'admin', label: '管理员手册' },
-          { key: 'troubleshooting', label: '故障排查' },
-        ],
-      },
-      {
-        label: '下载',
-        desc: '安装包获取与版本说明。',
-        items: [{ key: 'download', label: '下载说明' }],
-      },
-      {
-        label: '附录',
-        desc: 'API 参考、配置项、术语表、模型服务与脚本工具。',
-        items: [
-          { key: 'appendix-api', label: 'API 参考' },
-          { key: 'appendix-config', label: '配置项' },
-          { key: 'appendix-glossary', label: '术语表' },
-          { key: 'appendix-models', label: '模型服务' },
-          { key: 'appendix-scripts', label: '脚本工具' },
-        ],
-      },
-      {
-        label: '开发文档',
-        desc: '架构、构建、CI/CD、贡献指南等技术文档。',
-        items: [
-          { key: 'dev-index', label: '概述' },
-          { key: 'dev-architecture', label: '架构' },
-          { key: 'dev-api', label: 'API' },
-          { key: 'dev-build', label: '构建' },
-          { key: 'dev-cicd', label: 'CI/CD' },
-          { key: 'dev-config', label: '配置' },
-          { key: 'dev-contribute', label: '贡献指南' },
-          { key: 'dev-desktop', label: '桌面端' },
-          { key: 'dev-requirements', label: '环境要求' },
-          { key: 'dev-security', label: '安全' },
-          { key: 'dev-stack', label: '技术栈' },
-          { key: 'dev-web', label: '网页端' },
-          { key: 'dev-win7', label: 'Win7 版' },
-        ],
-      },
-      {
-        label: '项目',
-        desc: '团队与致谢许可。',
-        items: [
-          { key: 'team', label: '团队' },
-          { key: 'friends', label: '致谢与许可' },
-        ],
-      },
-    ],
-    metaSource: '内容同步自 classsoftwarehub-docs 仓库',
-    viewOnGithub: '在 GitHub 查看此页',
-    onThisPage: '本页内容',
-    backToDocsHome: '返回文档首页',
-    updatedOn: '更新于',
-    prev: '上一篇',
-    next: '下一篇',
-    notFound: '未找到该文档。',
-    backHome: '返回文档首页',
   },
   footer: {
     license: '本站与客户端以 GPL-3.0-only 许可开源。',

@@ -26,10 +26,10 @@ const REPO_URL = 'https://github.com/c1201y/ClassSoftwareHub'
 
         <nav class="foot-col" aria-label="页内导航">
           <p class="micro col-head">站内</p>
-          <RouterLink :to="{ name: 'home' }" class="flnk">首页</RouterLink>
-          <RouterLink :to="{ name: 'download' }" class="flnk">下载</RouterLink>
-          <RouterLink :to="{ name: 'docs' }" class="flnk">文档</RouterLink>
-          <RouterLink :to="{ name: 'changelog' }" class="flnk">更新日志</RouterLink>
+          <RouterLink :to="{ name: 'home' }" class="flnk">{{ copy.nav.home }}</RouterLink>
+          <RouterLink :to="{ name: 'download' }" class="flnk">{{ copy.nav.download }}</RouterLink>
+          <a class="flnk" :href="copy.docsSite.url" rel="noopener">{{ copy.nav.docs }} ↗</a>
+          <RouterLink :to="{ name: 'changelog' }" class="flnk">{{ copy.nav.changelog }}</RouterLink>
         </nav>
 
         <nav class="foot-col" aria-label="出口链接">

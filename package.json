@@ -12,8 +12,7 @@
     "build:single": "cross-env SINGLEFILE=1 vite build",
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
-    "check": "npm run type-check && npm run build-only",
-    "sync:docs": "node scripts/sync-docs.cjs"
+    "check": "npm run type-check && npm run build-only"
   },
   "dependencies": {
     "vue": "^3.5.32",

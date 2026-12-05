@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { copy } from '../content/copy'
-import { docsTheme, themeToggleLabel, toggleDocsTheme } from '../composables/useDocsTheme'
 import { publicUrl } from '../utils/assets'
 
 /* 滚动反馈：离开页面顶部时为页头加一层轻阴影，与内容区分层 */
@@ -15,10 +14,6 @@ function onScroll() {
 
 onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
 onUnmounted(() => window.removeEventListener('scroll', onScroll))
-
-/* 文档阅读页：页头右侧提供「返回文档首页」与主题切换，不在正文上方另起工具行 */
-const route = useRoute()
-const isDocsReader = computed(() => route.path.startsWith('/docs') && !!route.params.doc)
 </script>
 
 <template>
@@ -40,17 +35,10 @@ const isDocsReader = computed(() => route.path.startsWith('/docs') && !!route.pa
         <RouterLink :to="{ name: 'home' }" class="lnk">{{ copy.nav.home }}</RouterLink>
         <RouterLink :to="{ name: 'download' }" class="lnk">{{ copy.nav.download }}</RouterLink>
         <RouterLink :to="{ name: 'github' }" class="lnk">{{ copy.nav.github }}</RouterLink>
-        <RouterLink :to="{ name: 'docs' }" class="lnk">{{ copy.nav.docs }}</RouterLink>
+        <a class="lnk" :href="copy.docsSite.url" rel="noopener"
+          >{{ copy.nav.docs }}<span class="lnk-ext" aria-hidden="true">↗</span></a
+        >
         <RouterLink :to="{ name: 'changelog' }" class="lnk">{{ copy.nav.changelog }}</RouterLink>
-        <template v-if="isDocsReader">
-          <span class="nav-sep" aria-hidden="true"></span>
-          <RouterLink :to="{ name: 'docs' }" class="head-back">
-            <span class="back-arr" aria-hidden="true">←</span>{{ copy.docs.backToDocsHome }}
-          </RouterLink>
-          <button class="head-theme" type="button" @click="toggleDocsTheme()">
-            {{ themeToggleLabel(docsTheme) }}
-          </button>
-        </template>
       </nav>
     </div>
   </header>
@@ -137,63 +125,15 @@ const isDocsReader = computed(() => route.path.startsWith('/docs') && !!route.pa
   background: var(--surface-2);
 }
 
-/* 文档阅读页专属控件（返回 + 主题切换） */
-
-.nav-sep {
-  width: 1px;
-  height: 18px;
-  background: var(--line);
-  margin: 0 6px;
-  flex: 0 0 1px;
+/* 页头外链的跳转提示：与站内导航区分，不额外占位 */
+.lnk-ext {
+  font-size: 11px;
+  margin-left: 2px;
+  color: var(--ink-3);
 }
 
-.head-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent-text);
-  padding: 6px 10px;
-  border-radius: var(--radius-s);
-  white-space: nowrap;
-  transition:
-    color var(--dur) linear,
-    background-color var(--dur) linear;
-}
-
-.head-back:hover {
-  color: var(--accent-strong);
-  background: var(--surface-2);
-}
-
-.back-arr {
-  transition: transform var(--dur) linear;
-}
-
-.head-back:hover .back-arr {
-  transform: translateX(-3px);
-}
-
-.head-theme {
-  font-size: 12px;
-  font-weight: 600;
+.lnk:hover .lnk-ext {
   color: var(--ink-2);
-  padding: 5px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  white-space: nowrap;
-  transition:
-    border-color var(--dur) linear,
-    color var(--dur) linear,
-    background-color var(--dur) linear;
-}
-
-.head-theme:hover {
-  border-color: var(--accent-text);
-  color: var(--ink);
-  background: var(--surface-2);
 }
 
 @media (max-width: 720px) {

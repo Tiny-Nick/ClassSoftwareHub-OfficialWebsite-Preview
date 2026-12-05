@@ -203,36 +203,3 @@ button {
   }
 }
 
-/* ---- 文档域主题（仅 /docs 路由挂载 html[data-docs-theme] 时生效）---- */
-
-/* 浅色：网格淡化——文档页以阅读为主，背景退到几乎不可见 */
-[data-docs-theme='light'] body {
-  background-image:
-    linear-gradient(to right, rgba(31, 53, 90, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(31, 53, 90, 0.06) 1px, transparent 1px);
-}
-
-/* 深色：整套令牌覆盖（含页头页脚，文档域整体沉浸） */
-[data-docs-theme='dark'] {
-  --paper: #0e1116;
-  --surface: #151a21;
-  --surface-2: #1b222d;
-  --ink: #edf1f6;
-  --ink-2: #9aa4b2;
-  --ink-3: #6b7686;
-  --line: #232b35;
-  --line-strong: #35404e;
-  --accent-text: #9cc3e8;
-  --accent-strong: #4f9cf0;
-  --glow: rgba(79, 156, 240, 0.16);
-  --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 8px 28px rgba(0, 0, 0, 0.36);
-  color-scheme: dark;
-}
-
-[data-docs-theme='dark'] body {
-  background-color: var(--paper);
-  background-image:
-    linear-gradient(to right, rgba(154, 180, 210, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(154, 180, 210, 0.05) 1px, transparent 1px);
-}
