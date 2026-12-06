@@ -21,7 +21,8 @@ interface RecentEntry {
   date: string
   version: string
   preview: boolean
-  text: string
+  product: ReleaseProduct
+  summary: string
 }
 
 const recent = ref<RecentEntry[]>([])
@@ -43,7 +44,8 @@ onMounted(async () => {
         date: rel.published_at.slice(0, 10),
         version: rel.tag_name,
         preview: rel.prerelease,
-        text: summary ? `${productName(rel.product)} · ${summary}` : productName(rel.product),
+        product: rel.product,
+        summary,
       }
     })
     recentState.value = 'ready'
@@ -76,7 +78,7 @@ onMounted(async () => {
     <div class="hero-brand reveal-d3" v-reveal>
       <img
         :src="publicUrl('/brand/app-icon.png')"
-        alt="ClassSoftwareHub 应用图标"
+        :alt="copy.hero.iconAlt"
         width="216"
         height="216"
       />
@@ -127,7 +129,7 @@ onMounted(async () => {
   </section>
 
   <!-- 功能一览（快速扫描） -->
-  <section class="features" aria-label="功能一览" v-reveal>
+  <section class="features" :aria-label="copy.features.aria" v-reveal>
     <div class="sec-head">
       <h2 class="sec-title">{{ copy.features.title }}</h2>
     </div>
@@ -141,7 +143,7 @@ onMounted(async () => {
   </section>
 
   <!-- 功能详述（图文左右交替，真实截图） -->
-  <section class="deep" aria-label="功能详述" v-reveal>
+  <section class="deep" :aria-label="copy.featureDetail.aria" v-reveal>
     <div class="sec-head">
       <h2 class="sec-title">{{ copy.featureDetail.title }}</h2>
     </div>
@@ -209,7 +211,11 @@ onMounted(async () => {
             {{ entry.preview ? copy.changelog.channelPreview : copy.changelog.channelStable }}
           </span>
         </span>
-        <span class="s">{{ entry.text }}</span>
+        <span class="s">{{
+          entry.summary
+            ? `${productName(entry.product)} · ${entry.summary}`
+            : productName(entry.product)
+        }}</span>
       </li>
     </ul>
     <p v-else-if="recentState === 'loading'" class="rel-state">{{ copy.changelogBrief.loading }}</p>

@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { copy } from '../content/copy'
+import { copy, locale, toggleLocale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 
 /* 滚动反馈：离开页面顶部时为页头加一层轻阴影，与内容区分层 */
@@ -31,7 +31,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
         <span class="mark-sub">{{ copy.app.subtitle }}</span>
       </RouterLink>
 
-      <nav class="nav" aria-label="主导航">
+      <nav class="nav" :aria-label="copy.nav.mainAria">
         <RouterLink :to="{ name: 'home' }" class="lnk">{{ copy.nav.home }}</RouterLink>
         <RouterLink :to="{ name: 'download' }" class="lnk">{{ copy.nav.download }}</RouterLink>
         <RouterLink :to="{ name: 'github' }" class="lnk">{{ copy.nav.github }}</RouterLink>
@@ -40,6 +40,16 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
         >
         <RouterLink :to="{ name: 'changelog' }" class="lnk">{{ copy.nav.changelog }}</RouterLink>
       </nav>
+
+      <button
+        type="button"
+        class="lang"
+        :aria-label="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
+        :title="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
+        @click="toggleLocale"
+      >
+        {{ locale === 'zh' ? 'EN' : '中' }}
+      </button>
     </div>
   </header>
 </template>
@@ -136,6 +146,29 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   color: var(--ink-2);
 }
 
+.lang {
+  margin-left: 4px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    color var(--dur) linear,
+    border-color var(--dur) linear,
+    background-color var(--dur) linear;
+}
+
+.lang:hover {
+  color: var(--ink);
+  border-color: var(--accent-text);
+  background: var(--surface-2);
+}
+
 @media (max-width: 720px) {
   .head-row {
     flex-wrap: wrap;
@@ -153,11 +186,16 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
     width: 100%;
     margin-left: -10px;
     gap: 0;
+    flex-wrap: wrap;
   }
 
   .lnk {
     padding: 6px 10px;
     font-size: 13px;
+  }
+
+  .lang {
+    margin-left: auto;
   }
 }
 </style>

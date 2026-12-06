@@ -9,7 +9,7 @@
     "dev": "vite --host=0.0.0.0",
     "build-only": "vite build",
     "build": "npm run build-only",
-    "build:single": "cross-env SINGLEFILE=1 vite build",
+    "build:single": "cross-env SINGLEFILE=1 vite build --outDir dist-single && node scripts/inline-public-assets.mjs dist-single",
     "preview": "vite preview",
     "type-check": "vue-tsc --build",
     "check": "npm run type-check && npm run build-only"

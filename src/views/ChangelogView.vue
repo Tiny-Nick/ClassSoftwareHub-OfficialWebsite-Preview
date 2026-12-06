@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { copy } from '../content/copy'
+import { copy, dateLocale } from '../content/copy'
 import { lastLoadWasStale, loadReleases, type GhRelease, type ReleaseProduct } from '../utils/releases'
 
 const RELEASES_PAGE = 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases'
@@ -10,7 +10,7 @@ const PAGE_SIZE = 10
 
 const releases = ref<GhRelease[]>([])
 const loading = ref(true)
-const error = ref('')
+const error = ref(false)
 const selectedId = ref<number | null>(null)
 const visible = ref(PAGE_SIZE)
 const filter = ref<'all' | 'desktop' | 'win7' | 'site'>('all')
@@ -20,18 +20,18 @@ const keyword = ref('')
 const stale = ref(false)
 const retrying = ref(false)
 
-const tabs = [
-  { value: 'all' as const, label: '全部' },
+const tabs = computed(() => [
+  { value: 'all' as const, label: copy.changelog.allProducts },
   { value: 'desktop' as const, label: copy.changelog.productDesktop },
   { value: 'win7' as const, label: copy.changelog.productWin7 },
   { value: 'site' as const, label: copy.changelog.productSite },
-]
+])
 
-const channels = [
+const channels = computed(() => [
   { value: 'all' as const, label: copy.changelog.allChannels },
   { value: 'stable' as const, label: copy.changelog.channelStable },
   { value: 'preview' as const, label: copy.changelog.channelPreview },
-]
+])
 
 /* 关键词匹配版本号与发布标题 */
 function matchesKeyword(rel: GhRelease, kw: string): boolean {
@@ -97,7 +97,7 @@ function fmtSize(bytes: number): string {
 
 function fmtDate(iso: string): string {
   const d = new Date(iso)
-  return d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+  return d.toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 function fmtShort(iso: string): string {
@@ -168,13 +168,13 @@ function renderMd(src: string): string {
 async function load(fresh = false): Promise<void> {
   if (fresh) retrying.value = true
   else loading.value = true
-  error.value = ''
+  error.value = false
   try {
     releases.value = await loadReleases({ fresh })
     stale.value = lastLoadWasStale()
     selectedId.value = filtered.value[0]?.id ?? null
   } catch {
-    error.value = copy.changelogPage.loadFailText
+    error.value = true
   } finally {
     loading.value = false
     retrying.value = false
@@ -198,17 +198,17 @@ onMounted(() => {
       </a>
     </header>
 
-    <p v-if="loading" class="state">正在从 GitHub 拉取发布记录……</p>
+    <p v-if="loading" class="state">{{ copy.changelogPage.loadingList }}</p>
     <div v-else-if="error" class="state state-err" role="status">
       <div class="state-id">
         <b class="state-title">{{ copy.changelogPage.loadFailTitle }}</b>
-        <p class="state-text">{{ error }}</p>
+        <p class="state-text">{{ copy.changelogPage.loadFailText }}</p>
       </div>
       <div class="state-act">
         <button type="button" class="state-retry" :disabled="retrying" @click="load(true)">
           {{ copy.changelogPage.retry }}
         </button>
-        <a class="state-link" :href="RELEASES_PAGE" rel="noopener">前往 GitHub ↗</a>
+        <a class="state-link" :href="RELEASES_PAGE" rel="noopener">{{ copy.changelogPage.goGithub }} ↗</a>
       </div>
     </div>
 
@@ -216,7 +216,7 @@ onMounted(() => {
       <div class="cl-filters" v-reveal>
         <div class="cl-row">
           <span class="cl-label">{{ copy.changelog.filterProduct }}</span>
-          <div class="cl-tabs" role="tablist" aria-label="产品筛选">
+          <div class="cl-tabs" role="tablist" :aria-label="copy.changelogPage.productFilterAria">
             <button
               v-for="t in tabs"
               :key="t.value"
@@ -234,7 +234,7 @@ onMounted(() => {
 
         <div class="cl-row">
           <span class="cl-label">{{ copy.changelog.filterChannel }}</span>
-          <div class="cl-tabs" role="tablist" aria-label="通道筛选">
+          <div class="cl-tabs" role="tablist" :aria-label="copy.changelogPage.channelFilterAria">
             <button
               v-for="c in channels"
               :key="c.value"
@@ -268,7 +268,7 @@ onMounted(() => {
       <p v-if="!filtered.length" class="state">{{ copy.changelogPage.searchEmpty }}</p>
       <div v-else class="cl-layout" v-reveal>
       <!-- 版本列表 -->
-      <aside class="cl-list" aria-label="版本列表">
+      <aside class="cl-list" :aria-label="copy.changelogPage.releaseListAria">
         <button
           v-for="(rel, i) in visibleList"
           :key="rel.id"
@@ -280,7 +280,7 @@ onMounted(() => {
           <span class="cl-item-date">{{ fmtShort(rel.published_at) }}</span>
           <span class="cl-item-tag">{{ rel.tag_name }}</span>
           <span v-if="i === 0" class="tag tag-latest">Latest</span>
-          <span v-if="rel.prerelease" class="tag tag-pre">预览</span>
+          <span v-if="rel.prerelease" class="tag tag-pre">{{ copy.changelogPage.previewTag }}</span>
           <span class="tag tag-prod">{{ productName(rel.product) }}</span>
         </button>
         <button
@@ -289,7 +289,7 @@ onMounted(() => {
           type="button"
           @click="visible += PAGE_SIZE"
         >
-          显示更多（剩余 {{ filtered.length - visible }} 条）
+          {{ copy.changelogPage.showMore }} ({{ filtered.length - visible }})
         </button>
       </aside>
 
@@ -307,11 +307,12 @@ onMounted(() => {
           <div class="rel-head-main">
             <div class="rel-head-line">
               <span class="rel-tag">{{ selected.tag_name }}</span>
-              <span v-if="selected.prerelease" class="tag tag-pre">预览</span>
+              <span v-if="selected.prerelease" class="tag tag-pre">{{ copy.changelogPage.previewTag }}</span>
               <span class="tag tag-prod">{{ productName(selected.product) }}</span>
             </div>
             <p class="rel-meta">
-              <b>{{ selected.author.login }}</b> 发布于 {{ fmtDate(selected.published_at) }}
+              <b>{{ selected.author.login }}</b> {{ copy.changelogPage.publishedBy }}
+              {{ fmtDate(selected.published_at) }}
             </p>
           </div>
         </header>
@@ -324,11 +325,13 @@ onMounted(() => {
           <li v-for="asset in selectedAssets" :key="asset.name" class="asset">
             <span class="asset-name">{{ asset.name }}</span>
             <span class="asset-size">{{ fmtSize(asset.size) }}</span>
-            <a class="asset-dl" :href="asset.browser_download_url" rel="noopener">下载 ↗</a>
+            <a class="asset-dl" :href="asset.browser_download_url" rel="noopener">{{ copy.changelogPage.downloadAsset }} ↗</a>
           </li>
         </ul>
 
-        <a class="rel-link" :href="selected.html_url" rel="noopener">在 GitHub 查看此发布 ↗</a>
+        <a class="rel-link" :href="selected.html_url" rel="noopener"
+          >{{ copy.changelogPage.viewRelease }} ↗</a
+        >
       </article>
       </div>
     </template>

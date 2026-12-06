@@ -8,6 +8,14 @@
       name="description"
       content="ClassSoftwareHub 官网。一款电教委的图吧工具箱：课堂常用软件按分类整理，支持多来源下载与后台接续；Hub AI 依据使用需求推荐软件，并内置磁盘清理、函数绘图等工具。"
     />
+    <script>
+      /* 在 Vue 启动前同步 html lang，避免英文用户看到短暂的中文语言标记 */
+      try {
+        if (localStorage.getItem('csh-locale') === 'en') document.documentElement.lang = 'en'
+      } catch (e) {
+        /* localStorage 不可用时保持 HTML 的默认中文标记 */
+      }
+    </script>
     <link rel="icon" href="./favicon.ico" />
     <meta name="theme-color" content="#ffffff" />
     <!-- canonical 与 og:url 取当前部署地址，与 robots.txt、sitemap.xml 保持一致；

@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { detectPlatform, type DevicePlatform } from '../composables/useDeviceDetect'
-import { copy } from '../content/copy'
+import { copy, dateLocale, locale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import {
   downloadInstaller,
@@ -31,7 +31,8 @@ const builds = ref<DesktopBuilds>({
 const loading = ref(true)
 const loadFailed = ref(false)
 const busy = ref<Record<string, boolean>>({})
-const hint = ref<Record<string, string>>({})
+/* 提示只存状态码，切语言时按当前 copy 重新取文案 */
+const hint = ref<Record<string, 'started' | 'fallback' | ''>>({})
 const hintTimers: Record<string, number> = {}
 /* 设备识别只影响排序与标注；未识别时三张平台卡照常并列。
    detectPlatform 为同步函数，放在 setup 里直接取值，避免首帧先渲染三卡再折叠。 */
@@ -42,7 +43,7 @@ const copyState = ref<Record<string, 'ok' | 'fail'>>({})
 const copyTimers: Record<string, number> = {}
 
 function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+  return new Date(iso).toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 function fmtSize(bytes: number): string {
@@ -51,13 +52,18 @@ function fmtSize(bytes: number): string {
 }
 
 function metaOf(build: DesktopBuild): string {
-  return `${fmtDate(build.publishedAt)} 发布 · ${fmtSize(build.size)}`
+  const date = fmtDate(build.publishedAt)
+  const label =
+    locale.value === 'en'
+      ? `${copy.download.published} ${date}`
+      : `${date} ${copy.download.published}`
+  return `${label} · ${fmtSize(build.size)}`
 }
 
-function setHint(key: string, text: string): void {
-  hint.value = { ...hint.value, [key]: text }
+function setHint(key: string, code: 'started' | 'fallback' | ''): void {
+  hint.value = { ...hint.value, [key]: code }
   window.clearTimeout(hintTimers[key])
-  if (text) hintTimers[key] = window.setTimeout(() => setHint(key, ''), 6000)
+  if (code) hintTimers[key] = window.setTimeout(() => setHint(key, ''), 6000)
 }
 
 /* 剪贴板：优先异步接口，非安全上下文（含 file:// 打开）退回选中复制 */
@@ -119,7 +125,7 @@ async function startDownload(key: string, target: { url: string }): Promise<void
   setHint(key, '')
   try {
     const result = await downloadInstaller(target.url)
-    setHint(key, result === 'mirror' ? copy.download.downloadStarted : copy.download.downloadFallback)
+    setHint(key, result === 'mirror' ? 'started' : 'fallback')
   } finally {
     busy.value = { ...busy.value, [key]: false }
   }
@@ -326,9 +332,17 @@ function metaText(item: VersionItem): string {
   return loading.value ? copy.download.loadingNote : item.emptyNote
 }
 
-function hintText(item: VersionItem): string {
+function hintText(key: string): string {
+  const code = hint.value[key]
+  if (code === 'started') return copy.download.downloadStarted
+  if (code === 'fallback') return copy.download.downloadFallback
+  return ''
+}
+
+function itemHint(item: VersionItem): string {
   for (const key of item.hintKeys) {
-    if (hint.value[key]) return hint.value[key]
+    const text = hintText(key)
+    if (text) return text
   }
   return ''
 }
@@ -476,7 +490,7 @@ onUnmounted(() => {
               </a>
             </div>
 
-            <p v-if="hintText(item)" class="ver-hint" role="status">{{ hintText(item) }}</p>
+            <p v-if="itemHint(item)" class="ver-hint" role="status">{{ itemHint(item) }}</p>
           </div>
 
           <!-- 内容较少的平台补一块说明，使三张卡视觉密度一致 -->
@@ -586,7 +600,7 @@ onUnmounted(() => {
             {{ copy.download.releaseLink }}<span aria-hidden="true">↗</span>
           </a>
         </div>
-        <p v-if="hint.crossplatform" class="ver-hint" role="status">{{ hint.crossplatform }}</p>
+        <p v-if="hintText('crossplatform')" class="ver-hint" role="status">{{ hintText('crossplatform') }}</p>
       </div>
 
       <p class="xp-foot">{{ copy.download.xpFoot }}</p>
@@ -623,7 +637,7 @@ onUnmounted(() => {
         </a>
         <RouterLink :to="{ name: 'changelog' }" class="other">
           <span class="other-name">{{ copy.download.changelogShort }}</span>
-          <span class="other-meta">Changelog</span>
+          <span class="other-meta">{{ copy.changelog.eyebrow }}</span>
           <span class="other-arr" aria-hidden="true">→</span>
         </RouterLink>
       </div>

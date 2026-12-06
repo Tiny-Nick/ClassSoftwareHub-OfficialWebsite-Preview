@@ -24,30 +24,30 @@ const REPO_URL = 'https://github.com/c1201y/ClassSoftwareHub'
           <p class="foot-sub">{{ copy.app.subtitle }}</p>
         </div>
 
-        <nav class="foot-col" aria-label="页内导航">
-          <p class="micro col-head">站内</p>
+        <nav class="foot-col" :aria-label="copy.footer.siteNavAria">
+          <p class="micro col-head">{{ copy.footer.siteNav }}</p>
           <RouterLink :to="{ name: 'home' }" class="flnk">{{ copy.nav.home }}</RouterLink>
           <RouterLink :to="{ name: 'download' }" class="flnk">{{ copy.nav.download }}</RouterLink>
           <a class="flnk" :href="copy.docsSite.url" rel="noopener">{{ copy.nav.docs }} ↗</a>
           <RouterLink :to="{ name: 'changelog' }" class="flnk">{{ copy.nav.changelog }}</RouterLink>
         </nav>
 
-        <nav class="foot-col" aria-label="出口链接">
-          <p class="micro col-head">出口</p>
+        <nav class="foot-col" :aria-label="copy.footer.externalAria">
+          <p class="micro col-head">{{ copy.footer.external }}</p>
           <a
             v-for="line in copy.web.lines"
             :key="line.url"
             class="flnk"
             :href="line.url"
             rel="noopener"
-            >网页版 · {{ line.label }} ↗</a
+            >{{ copy.download.webTitle }} · {{ line.label }} ↗</a
           >
-          <a class="flnk" :href="DESKTOP_URL" rel="noopener">桌面版安装包 ↗</a>
-          <a class="flnk" :href="REPO_URL" rel="noopener">源码仓库 ↗</a>
+          <a class="flnk" :href="DESKTOP_URL" rel="noopener">{{ copy.footer.desktopInstaller }} ↗</a>
+          <a class="flnk" :href="REPO_URL" rel="noopener">{{ copy.footer.repository }} ↗</a>
         </nav>
 
         <div class="foot-col foot-license">
-          <p class="micro col-head">许可</p>
+          <p class="micro col-head">{{ copy.footer.licenseLabel }}</p>
           <p class="ftext">{{ copy.footer.license }}</p>
           <p class="ftext">{{ copy.footer.notice }}</p>
         </div>

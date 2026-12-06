@@ -1,7 +1,7 @@
 import { watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { copy } from '../content/copy'
+import { copy, locale } from '../content/copy'
 
 /* 页面元信息：随路由切换写入 title、description 与分享标签。
    hash 路由下爬虫不会执行脚本，社交平台抓到的仍是 index.html 里的静态标签；
@@ -28,13 +28,14 @@ function applyPageMeta(pageKey: string): void {
   setMeta('property', 'og:description', page.description)
   setMeta('name', 'twitter:title', page.title)
   setMeta('name', 'twitter:description', page.description)
+  setMeta('property', 'og:locale', locale.value === 'zh' ? 'zh_CN' : 'en_US')
 }
 
 export function usePageMeta(): void {
   const route = useRoute()
   watch(
-    () => route.meta.pageKey,
-    (key) => applyPageMeta(typeof key === 'string' ? key : 'home'),
+    [() => route.meta.pageKey, locale],
+    ([key]) => applyPageMeta(typeof key === 'string' ? key : 'home'),
     { immediate: true },
   )
 }
