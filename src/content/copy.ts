@@ -237,7 +237,7 @@ export const copy = {
     xpFoot: '请解压至独立目录后运行其中的可执行文件',
   },
   /* 下载页交互补充：设备识别、校验值与加载失败兜底。
-     识别结果只决定排序与标注，不隐藏任何安装包，避免误判把用户挡在门外。 */
+     识别结果只决定排序与标注；其余平台折叠后仍可从下方摘要展开，不直接丢弃安装包。 */
   downloadPage: {
     detected: '已识别当前设备',
     deviceWindowsX64: 'Windows（x64）',
@@ -248,6 +248,8 @@ export const copy = {
     recommended: '当前设备推荐',
     othersShow: '显示其他平台',
     othersHide: '收起其他平台',
+    othersPanelTitle: '其他平台',
+    othersPanelNote: '当前设备只展示推荐版本；其他系统的安装包仍可展开查看。',
     shaLabel: 'SHA256',
     shaCopy: '复制',
     shaCopied: '已复制',

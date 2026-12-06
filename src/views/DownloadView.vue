@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { detectPlatform, type DevicePlatform } from '../composables/useDeviceDetect'
@@ -37,6 +37,7 @@ const hintTimers: Record<string, number> = {}
    detectPlatform 为同步函数，放在 setup 里直接取值，避免首帧先渲染三卡再折叠。 */
 const device = ref<DevicePlatform>(detectPlatform())
 const othersOpen = ref(false)
+const othersShow = ref<HTMLButtonElement | null>(null)
 const copyState = ref<Record<string, 'ok' | 'fail'>>({})
 const copyTimers: Record<string, number> = {}
 
@@ -294,7 +295,28 @@ const visiblePlatforms = computed(() => {
   return orderedPlatforms.value.filter((card) => card.id === recommendedId.value)
 })
 
-const hiddenCount = computed(() => platforms.value.length - visiblePlatforms.value.length)
+/* 收起状态下摘要条展示的其余平台；展开后不再使用 */
+const hiddenPlatforms = computed(() =>
+  platforms.value.filter((card) => card.id !== recommendedId.value),
+)
+
+/* 展开后把焦点交给首个新卡片，键盘用户不会落回 body；页头吸顶，留出偏移 */
+async function openOthers(cardId?: string): Promise<void> {
+  const focusId = cardId ?? hiddenPlatforms.value[0]?.id
+  othersOpen.value = true
+  await nextTick()
+  if (!focusId) return
+  const target = document.getElementById(`platform-${focusId}`)
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  target?.focus({ preventScroll: true })
+}
+
+/* 收起后焦点回到“显示其他平台”，避免键盘焦点丢失 */
+async function closeOthers(): Promise<void> {
+  othersOpen.value = false
+  await nextTick()
+  othersShow.value?.focus()
+}
 
 /* 跨平台实验包独立取用，不与平台卡共享版本块结构 */
 const xp = computed(() => builds.value.crossplatform)
@@ -368,15 +390,21 @@ onUnmounted(() => {
     <div class="platforms" :class="{ 'is-compact': recommendedId && !othersOpen }" v-reveal>
       <article
         v-for="card in visiblePlatforms"
+        :id="`platform-${card.id}`"
         :key="card.id"
         class="platform"
-        :class="{ 'is-pick': card.id === recommendedId }"
+        :class="{
+          'is-pick': card.id === recommendedId,
+          'has-multi': card.items.length > 1,
+        }"
+        tabindex="-1"
+        :aria-labelledby="`pf-name-${card.id}`"
       >
         <header class="pf-head">
           <img class="pf-ico" :src="publicUrl(card.icon)" alt="" width="48" height="48" />
           <div class="pf-id">
             <div class="pf-name-line">
-              <h2 class="pf-name">{{ card.title }}</h2>
+              <h2 :id="`pf-name-${card.id}`" class="pf-name">{{ card.title }}</h2>
               <span v-if="card.id === recommendedId" class="pf-pick">
                 {{ copy.downloadPage.recommended }}
               </span>
@@ -461,12 +489,58 @@ onUnmounted(() => {
         <p class="pf-foot">{{ card.foot }}</p>
       </article>
 
-      <!-- 识别成功时默认收起其余平台，此处给出展开入口与剩余数量 -->
-      <div v-if="recommendedId" class="pf-more">
-        <button type="button" class="vlink" @click="othersOpen = !othersOpen">
-          {{ othersOpen ? copy.downloadPage.othersHide : copy.downloadPage.othersShow }}
-          <span v-if="!othersOpen" class="pf-more-count">{{ hiddenCount }}</span>
-          <span aria-hidden="true">{{ othersOpen ? '↑' : '↓' }}</span>
+      <!-- 收起时在卡片下方给出其他平台摘要，避免推荐卡旁留下整块空白 -->
+      <aside
+        v-if="recommendedId && !othersOpen"
+        class="pf-others"
+        aria-labelledby="pf-others-title"
+      >
+        <div class="pf-others-head">
+          <h2 id="pf-others-title" class="pf-others-title">
+            {{ copy.downloadPage.othersPanelTitle }}
+          </h2>
+          <span class="pf-others-count">{{ hiddenPlatforms.length }}</span>
+        </div>
+        <p class="pf-others-note">{{ copy.downloadPage.othersPanelNote }}</p>
+        <div class="pf-others-list">
+          <button
+            v-for="card in hiddenPlatforms"
+            :key="card.id"
+            type="button"
+            class="pf-other"
+            @click="openOthers(card.id)"
+          >
+            <img
+              class="pf-other-ico"
+              :src="publicUrl(card.icon)"
+              alt=""
+              width="32"
+              height="32"
+            />
+            <span class="pf-other-id">
+              <b class="pf-other-name">{{ card.title }}</b>
+              <span class="pf-other-req">{{ card.requirement }}</span>
+            </span>
+            <span class="pf-other-arr" aria-hidden="true">→</span>
+          </button>
+        </div>
+        <button
+          ref="othersShow"
+          type="button"
+          class="vlink pf-others-all"
+          @click="openOthers()"
+        >
+          {{ copy.downloadPage.othersShow }}
+          <span class="pf-more-count">{{ hiddenPlatforms.length }}</span>
+          <span aria-hidden="true">↓</span>
+        </button>
+      </aside>
+
+      <!-- 展开后提供收起入口 -->
+      <div v-if="recommendedId && othersOpen" class="pf-more">
+        <button type="button" class="vlink" @click="closeOthers">
+          {{ copy.downloadPage.othersHide }}
+          <span aria-hidden="true">↑</span>
         </button>
       </div>
     </div>
@@ -592,6 +666,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   padding: 22px 20px 18px;
+  scroll-margin-top: 72px;
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--surface);
@@ -1061,21 +1136,142 @@ onUnmounted(() => {
   box-shadow: var(--shadow-card);
 }
 
-/* 只留推荐卡时改为两列：卡片在左，展开入口在右，避免单卡缩在三分之一宽度里 */
+/* 只留推荐卡时占满整行，版本块左右并排，其他平台收成下方摘要条 */
 .platforms.is-compact {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-}
-
-.platforms.is-compact .pf-more {
-  grid-column: 2;
-  align-self: start;
-  justify-content: flex-start;
-  margin-top: 6px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .platforms.is-compact .platform {
   grid-column: 1;
+}
+
+.platforms.is-compact .platform.has-multi .pf-vers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.platforms.is-compact .pf-desc {
+  min-height: 0;
+}
+
+.pf-others {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 230px) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head list all"
+    "note list all";
+  align-items: center;
+  gap: 4px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface-2);
+}
+
+.pf-others-head {
+  grid-area: head;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf-others-title {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pf-others-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+.pf-others-note {
+  grid-area: note;
+  align-self: start;
+  max-width: 34ch;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+
+.pf-others-list {
+  grid-area: list;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pf-other {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur) linear;
+}
+
+.pf-other:hover {
+  border-color: var(--accent-text);
+}
+
+.pf-other-ico {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  object-fit: contain;
+}
+
+.pf-other-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pf-other-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pf-other-req {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.pf-other-arr {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+  transition: transform var(--dur) linear;
+}
+
+.pf-other:hover .pf-other-arr {
+  transform: translateX(2px);
+}
+
+.pf-others-all {
+  grid-area: all;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .pf-more {
@@ -1235,8 +1431,30 @@ onUnmounted(() => {
   }
 
   .platforms.is-compact .platform,
+  .platforms.is-compact .pf-others,
   .platforms.is-compact .pf-more {
     grid-column: auto;
+  }
+
+  .platforms.is-compact .platform.has-multi .pf-vers {
+    grid-template-columns: 1fr;
+  }
+
+  .pf-others {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "head"
+      "note"
+      "list"
+      "all";
+    gap: 10px;
+  }
+
+  .pf-others-all {
+    align-self: start;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
 
   .pf-desc {
@@ -1278,6 +1496,10 @@ onUnmounted(() => {
   }
 
   .others-links {
+    grid-template-columns: 1fr;
+  }
+
+  .pf-others-list {
     grid-template-columns: 1fr;
   }
 
