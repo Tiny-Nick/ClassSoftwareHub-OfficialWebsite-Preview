@@ -141,17 +141,33 @@ function downloadPortable(key: string, build: DesktopBuild | null): void {
   void startDownload(key, build.portable)
 }
 
+/* 更新包（无运行时）与完整安装包同属一个版本，使用独立状态键，
+   避免一次下载把两个按钮同时置为忙态。 */
+function slimKey(channel: DesktopChannel): string {
+  return `${channel}Slim`
+}
+
+function downloadSlim(channel: DesktopChannel, build: DesktopBuild | null): void {
+  if (!build?.slim) return
+  void startDownload(slimKey(channel), build.slim)
+}
+
 /* 下载项统一描述，模板按同一结构渲染，避免各版本块排版分叉 */
 interface VersionItem {
   key: DesktopChannel
   name: string
   build: DesktopBuild | null
+  /* 完整安装包在更新包下方单独成行；Android 显示为 APK */
+  fullName: string
+  fullNote?: string
+  fullAction: string
   action: string
-  solid: boolean
   fallback: string
   emptyNote: string
   flag?: string
   portableKey?: string
+  /* 更新包（无运行时）只为桌面端预留：Win10+ 与 Win7；Android 不显示 */
+  slimEligible?: boolean
   hintKeys: string[]
 }
 
@@ -182,9 +198,12 @@ const platforms = computed<PlatformCard[]>(() => {
         {
           key: 'stable',
           name: d.stableName,
+          fullName: d.fullName,
+          fullNote: d.fullNote,
+          fullAction: d.fullAction,
+          slimEligible: true,
           build: b.stable,
           action: d.stableAction,
-          solid: true,
           fallback: DESKTOP_RELEASES,
           emptyNote: d.stableNote,
           portableKey: 'stablePortable',
@@ -193,9 +212,12 @@ const platforms = computed<PlatformCard[]>(() => {
         {
           key: 'preview',
           name: d.previewName,
+          fullName: d.fullName,
+          fullNote: d.fullNote,
+          fullAction: d.fullAction,
+          slimEligible: true,
           build: b.preview,
           action: d.previewAction,
-          solid: false,
           fallback: DESKTOP_RELEASES,
           emptyNote: d.previewNote,
           flag: d.previewNote,
@@ -215,9 +237,12 @@ const platforms = computed<PlatformCard[]>(() => {
         {
           key: 'win7',
           name: d.win7Name,
+          fullName: d.fullName,
+          fullNote: d.fullNote,
+          fullAction: d.fullAction,
+          slimEligible: true,
           build: b.win7,
           action: d.win7Action,
-          solid: true,
           fallback: WIN7_RELEASES,
           emptyNote: d.win7Note,
           portableKey: 'win7Portable',
@@ -226,9 +251,12 @@ const platforms = computed<PlatformCard[]>(() => {
         {
           key: 'win7Preview',
           name: d.win7PreviewName,
+          fullName: d.fullName,
+          fullNote: d.fullNote,
+          fullAction: d.fullAction,
+          slimEligible: true,
           build: b.win7Preview,
           action: d.win7PreviewAction,
-          solid: false,
           fallback: WIN7_RELEASES,
           emptyNote: d.previewNote,
           flag: d.previewNote,
@@ -250,9 +278,10 @@ const platforms = computed<PlatformCard[]>(() => {
         {
           key: 'android',
           name: d.androidPkgName,
+          fullName: d.androidPackageLabel,
+          fullAction: d.androidAction,
           build: b.android,
           action: d.androidAction,
-          solid: true,
           fallback: ANDROID_RELEASES,
           emptyNote: d.androidNote,
           hintKeys: ['android'],
@@ -340,7 +369,11 @@ function hintText(key: string): string {
 }
 
 function itemHint(item: VersionItem): string {
-  for (const key of item.hintKeys) {
+  const keys =
+    item.slimEligible && item.build?.slim
+      ? [...item.hintKeys, slimKey(item.key)]
+      : item.hintKeys
+  for (const key of keys) {
     const text = hintText(key)
     if (text) return text
   }
@@ -435,30 +468,53 @@ onUnmounted(() => {
                 <b class="ver-name">{{ item.name }}</b>
                 <span v-if="item.build" class="ver-tag">{{ item.build.tag }}</span>
               </div>
-              <div class="ver-act">
+            </div>
+
+            <!-- 元信息独占一行，不与下载项争宽度 -->
+            <p class="ver-meta">{{ metaText(item) }}</p>
+
+            <!-- 更新包在前，全量包在后；两者使用同一套下载逻辑与按钮样式。
+                 Win10+ 正式版/预览版与 Win7 预留更新包，Android 不显示。 -->
+            <div class="ver-pkgs">
+              <div v-if="item.slimEligible && item.build?.slim" class="ver-pkg">
+                <div class="ver-pkg-id">
+                  <b class="ver-pkg-name">{{ copy.download.slimName }}</b>
+                  <span class="ver-pkg-note">{{ copy.download.slimNote }}</span>
+                </div>
+                <button
+                  type="button"
+                  class="btn-ghost ver-pkg-act"
+                  :aria-label="`${copy.download.slimName} — ${copy.download.slimAction}`"
+                  :disabled="busy[slimKey(item.key)]"
+                  @click="downloadSlim(item.key, item.build)"
+                >
+                  {{ busy[slimKey(item.key)] ? copy.download.downloadBusy : copy.download.slimAction }}
+                  <span v-if="!busy[slimKey(item.key)]" class="pkg-size">{{ fmtSize(item.build.slim.size) }}</span>
+                  <span v-if="!busy[slimKey(item.key)]" class="arr" aria-hidden="true">↓</span>
+                </button>
+              </div>
+
+              <div class="ver-pkg">
+                <div class="ver-pkg-id">
+                  <b class="ver-pkg-name">{{ item.fullName }}</b>
+                  <span v-if="item.fullNote" class="ver-pkg-note">{{ item.fullNote }}</span>
+                </div>
                 <button
                   v-if="item.build"
                   type="button"
-                  :class="item.solid ? 'btn-solid' : 'btn-ghost'"
+                  class="btn-ghost ver-pkg-act"
                   :disabled="busy[item.key]"
                   @click="downloadBuild(item.key, item.build)"
                 >
-                  {{ busy[item.key] ? copy.download.downloadBusy : item.action
-                  }}<span v-if="!busy[item.key]" class="arr" aria-hidden="true">↓</span>
+                  {{ busy[item.key] ? copy.download.downloadBusy : item.fullAction }}
+                  <span v-if="!busy[item.key]" class="pkg-size">{{ fmtSize(item.build.size) }}</span>
+                  <span v-if="!busy[item.key]" class="arr" aria-hidden="true">↓</span>
                 </button>
-                <a
-                  v-else
-                  :class="item.solid ? 'btn-solid' : 'btn-ghost'"
-                  :href="item.fallback"
-                  rel="noopener"
-                >
+                <a v-else class="btn-ghost ver-pkg-act" :href="item.fallback" rel="noopener">
                   {{ item.action }}<span class="arr" aria-hidden="true">↗</span>
                 </a>
               </div>
             </div>
-
-            <!-- 元信息独占一行，不与按钮争宽度 -->
-            <p class="ver-meta">{{ metaText(item) }}</p>
 
             <!-- 校验值：发布未附摘要时不显示，不做占位 -->
             <p v-if="item.build?.sha256" class="ver-sha">
@@ -667,10 +723,11 @@ onUnmounted(() => {
   max-width: 62ch;
 }
 
-/* ---- 三张平台卡：等宽、等高、卡内结构一致 ---- */
+/* ---- 三张平台卡：等宽、按内容高度收口、卡内结构一致 ---- */
 
 .platforms {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-top: 36px;
@@ -733,7 +790,7 @@ onUnmounted(() => {
   flex: 1 1 auto;
 }
 
-/* ---- 版本块：标题+按钮 / 元信息 / 次要链接，三行固定 ---- */
+/* ---- 版本块：标题 / 元信息 / 包下载项 / 次要链接 ---- */
 
 .ver {
   padding: 14px 14px 12px;
@@ -774,15 +831,66 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-.ver-act {
-  flex: 0 0 auto;
-}
-
 .ver-meta {
   margin-top: 7px;
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 同一版本的两个包：更新包在上，全量包在下，下载按钮样式一致 */
+.ver-pkgs {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line);
+}
+
+.ver-pkg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ver-pkg + .ver-pkg {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.ver-pkg-id {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ver-pkg-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.ver-pkg-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.ver-pkg-act {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  font-size: 12px;
+}
+
+.pkg-size {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1521,12 +1629,13 @@ onUnmounted(() => {
     flex-wrap: wrap;
   }
 
-  .ver-act {
-    width: 100%;
+  .ver-pkg {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
   }
 
-  .ver-act .btn-solid,
-  .ver-act .btn-ghost {
+  .ver-pkg-act {
     width: 100%;
     justify-content: center;
   }

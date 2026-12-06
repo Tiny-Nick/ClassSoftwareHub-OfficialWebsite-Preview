@@ -12,7 +12,7 @@ const CROSSPLATFORM_REPO = 'Tiny-Nick/ClassSoftwareHub-OfficialWebsite-Preview'
 export type DesktopChannel = 'stable' | 'preview' | 'win7' | 'win7Preview' | 'android' | 'crossplatform'
 export type PackageKind = 'exe' | 'apk' | 'zip'
 
-export interface PortableBuild {
+export interface ExtraPackage {
   name: string
   url: string
   size: number
@@ -28,7 +28,9 @@ export interface DesktopBuild {
   releaseUrl: string
   /* GitHub 在资产上给出的 digest 字段，形如 sha256:xxxx；未给出时不展示校验值 */
   sha256?: string
-  portable?: PortableBuild
+  portable?: ExtraPackage
+  /* 更新包（无运行时）：从 dv1.2.3-insider1.5 起与完整安装包同批发布 */
+  slim?: ExtraPackage
 }
 
 export interface DesktopBuilds {
@@ -58,7 +60,7 @@ interface RawRelease {
 
 /* GitHub 接口未登录限流 60 次/小时/IP，四个仓库一次刷新消耗 4 次；
    版本发布频率低，缓存 30 分钟，刷新页面不必重新请求。 */
-const CACHE_KEY = 'csh-site-desktop-builds-v3'
+const CACHE_KEY = 'csh-site-desktop-builds-v4'
 const CACHE_TTL = 30 * 60 * 1000
 const API_TIMEOUT = 10_000
 /* 单个仓库的整体等待上限：三个入口依次重试最坏要 30 秒，
@@ -120,15 +122,37 @@ function digestOf(asset: RawAsset | undefined): string | undefined {
   return match ? match[1].toLowerCase() : undefined
 }
 
+function extraOf(asset: RawAsset | undefined): ExtraPackage | undefined {
+  if (!asset?.browser_download_url) return undefined
+  return {
+    name: asset.name,
+    url: asset.browser_download_url,
+    size: asset.size,
+    sha256: digestOf(asset),
+  }
+}
+
+/* slim 资产名里带 Setup-slim，不能被主安装包的正则误选 */
+function desktopInstaller(assets: RawAsset[]): RawAsset | undefined {
+  return (
+    assets.find((asset) => /Setup.*\.exe$/i.test(asset.name) && !/slim/i.test(asset.name)) ??
+    assets.find((asset) => /\.exe$/i.test(asset.name) && !/slim/i.test(asset.name))
+  )
+}
+
+function slimPackage(assets: RawAsset[]): RawAsset | undefined {
+  return assets.find((asset) => /Setup.*slim.*\.exe$/i.test(asset.name))
+}
+
 function buildOf(release: RawRelease, kind: PackageKind): DesktopBuild | null {
+  const assets = release.assets ?? []
   const installer =
     kind === 'apk'
       ? pickAsset(release, /\.apk$/i)
       : kind === 'zip'
         ? pickAsset(release, /\.zip$/i)
-        : (pickAsset(release, /Setup.*\.exe$/i) ?? pickAsset(release, /\.exe$/i))
+        : desktopInstaller(assets)
   if (!installer?.browser_download_url || !release.tag_name) return null
-  const portable = kind === 'exe' ? pickAsset(release, /Portable.*\.zip$/i) : undefined
   return {
     tag: release.tag_name,
     name: installer.name,
@@ -137,14 +161,8 @@ function buildOf(release: RawRelease, kind: PackageKind): DesktopBuild | null {
     publishedAt: release.published_at,
     releaseUrl: release.html_url,
     sha256: digestOf(installer),
-    portable: portable
-      ? {
-          name: portable.name,
-          url: portable.browser_download_url,
-          size: portable.size,
-          sha256: digestOf(portable),
-        }
-      : undefined,
+    portable: kind === 'exe' ? extraOf(pickAsset(release, /Portable.*\.zip$/i)) : undefined,
+    slim: kind === 'exe' ? extraOf(slimPackage(assets)) : undefined,
   }
 }
 
