@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { copy } from '../content/copy'
-import { loadReleases, type GhRelease, type ReleaseProduct } from '../utils/releases'
+import { lastLoadWasStale, loadReleases, type GhRelease, type ReleaseProduct } from '../utils/releases'
 
 const RELEASES_PAGE = 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases'
 const PAGE_SIZE = 10
@@ -14,6 +14,11 @@ const error = ref('')
 const selectedId = ref<number | null>(null)
 const visible = ref(PAGE_SIZE)
 const filter = ref<'all' | 'desktop' | 'win7' | 'site'>('all')
+const channel = ref<'all' | 'stable' | 'preview'>('all')
+const keyword = ref('')
+/* 取不到新记录而退回过期缓存时给出说明，避免把旧记录当最新 */
+const stale = ref(false)
+const retrying = ref(false)
 
 const tabs = [
   { value: 'all' as const, label: '全部' },
@@ -22,17 +27,44 @@ const tabs = [
   { value: 'site' as const, label: copy.changelog.productSite },
 ]
 
-const filtered = computed(() =>
-  filter.value === 'all'
-    ? releases.value
-    : releases.value.filter((r) => r.product === filter.value),
-)
-const counts = computed(() => ({
-  all: releases.value.length,
-  desktop: releases.value.filter((r) => r.product === 'desktop').length,
-  win7: releases.value.filter((r) => r.product === 'win7').length,
-  site: releases.value.filter((r) => r.product === 'site').length,
-}))
+const channels = [
+  { value: 'all' as const, label: copy.changelog.allChannels },
+  { value: 'stable' as const, label: copy.changelog.channelStable },
+  { value: 'preview' as const, label: copy.changelog.channelPreview },
+]
+
+/* 关键词匹配版本号与发布标题 */
+function matchesKeyword(rel: GhRelease, kw: string): boolean {
+  if (!kw) return true
+  return rel.tag_name.toLowerCase().includes(kw) || (rel.name ?? '').toLowerCase().includes(kw)
+}
+
+/* 产品、通道、关键词三者取交集 */
+const filtered = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  return releases.value.filter((rel) => {
+    if (filter.value !== 'all' && rel.product !== filter.value) return false
+    if (channel.value === 'stable' && rel.prerelease) return false
+    if (channel.value === 'preview' && !rel.prerelease) return false
+    return matchesKeyword(rel, kw)
+  })
+})
+/* 计数需与列表一致：按当前通道与关键词统计，产品筛选本身不参与，
+   否则切到“预览版本”后仍显示全部条数，数字会和下方列表对不上。 */
+const counts = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  const base = releases.value.filter((rel) => {
+    if (channel.value === 'stable' && rel.prerelease) return false
+    if (channel.value === 'preview' && !rel.prerelease) return false
+    return matchesKeyword(rel, kw)
+  })
+  return {
+    all: base.length,
+    desktop: base.filter((rel) => rel.product === 'desktop').length,
+    win7: base.filter((rel) => rel.product === 'win7').length,
+    site: base.filter((rel) => rel.product === 'site').length,
+  }
+})
 const selected = computed(() => filtered.value.find((r) => r.id === selectedId.value) ?? null)
 const visibleList = computed(() => filtered.value.slice(0, visible.value))
 
@@ -52,7 +84,7 @@ const selectedAssets = computed(() => {
   return []
 })
 
-watch(filter, () => {
+watch([filter, channel, keyword], () => {
   visible.value = PAGE_SIZE
   selectedId.value = filtered.value[0]?.id ?? null
 })
@@ -132,15 +164,25 @@ function renderMd(src: string): string {
   return out.join('\n')
 }
 
-onMounted(async () => {
+/* fresh=true 跳过缓存，供“重新获取”使用 */
+async function load(fresh = false): Promise<void> {
+  if (fresh) retrying.value = true
+  else loading.value = true
+  error.value = ''
   try {
-    releases.value = await loadReleases()
-    selectedId.value = releases.value[0]?.id ?? null
+    releases.value = await loadReleases({ fresh })
+    stale.value = lastLoadWasStale()
+    selectedId.value = filtered.value[0]?.id ?? null
   } catch {
-    error.value = '无法加载 GitHub Releases，请直接在 GitHub 查看。'
+    error.value = copy.changelogPage.loadFailText
   } finally {
     loading.value = false
+    retrying.value = false
   }
+}
+
+onMounted(() => {
+  void load()
 })
 </script>
 
@@ -157,28 +199,74 @@ onMounted(async () => {
     </header>
 
     <p v-if="loading" class="state">正在从 GitHub 拉取发布记录……</p>
-    <p v-else-if="error" class="state state-err">
-      {{ error }}
-      <a class="state-link" :href="RELEASES_PAGE" rel="noopener">前往 GitHub ↗</a>
-    </p>
+    <div v-else-if="error" class="state state-err" role="status">
+      <div class="state-id">
+        <b class="state-title">{{ copy.changelogPage.loadFailTitle }}</b>
+        <p class="state-text">{{ error }}</p>
+      </div>
+      <div class="state-act">
+        <button type="button" class="state-retry" :disabled="retrying" @click="load(true)">
+          {{ copy.changelogPage.retry }}
+        </button>
+        <a class="state-link" :href="RELEASES_PAGE" rel="noopener">前往 GitHub ↗</a>
+      </div>
+    </div>
 
     <template v-else-if="releases.length">
-      <div class="cl-tabs" role="tablist" aria-label="产品筛选" v-reveal>
-        <button
-          v-for="t in tabs"
-          :key="t.value"
-          class="cl-tab"
-          type="button"
-          role="tab"
-          :class="{ active: filter === t.value }"
-          @click="filter = t.value"
-        >
-          {{ t.label }}
-          <span class="cl-tab-count">{{ counts[t.value] }}</span>
-        </button>
+      <div class="cl-filters" v-reveal>
+        <div class="cl-row">
+          <span class="cl-label">{{ copy.changelog.filterProduct }}</span>
+          <div class="cl-tabs" role="tablist" aria-label="产品筛选">
+            <button
+              v-for="t in tabs"
+              :key="t.value"
+              class="cl-tab"
+              type="button"
+              role="tab"
+              :class="{ active: filter === t.value }"
+              @click="filter = t.value"
+            >
+              {{ t.label }}
+              <span class="cl-tab-count">{{ counts[t.value] }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cl-row">
+          <span class="cl-label">{{ copy.changelog.filterChannel }}</span>
+          <div class="cl-tabs" role="tablist" aria-label="通道筛选">
+            <button
+              v-for="c in channels"
+              :key="c.value"
+              class="cl-tab"
+              type="button"
+              role="tab"
+              :class="{ active: channel === c.value }"
+              @click="channel = c.value"
+            >
+              {{ c.label }}
+            </button>
+          </div>
+          <label class="cl-search">
+            <span class="cl-search-label">{{ copy.changelogPage.searchLabel }}</span>
+            <input
+              v-model="keyword"
+              class="cl-input"
+              type="search"
+              :placeholder="copy.changelogPage.searchPlaceholder"
+              autocomplete="off"
+            />
+            <button v-if="keyword" type="button" class="cl-clear" @click="keyword = ''">
+              {{ copy.changelogPage.searchClear }}
+            </button>
+          </label>
+        </div>
+
+        <p v-if="stale" class="cl-stale">{{ copy.changelogPage.cachedNote }}</p>
       </div>
 
-      <div class="cl-layout" v-reveal>
+      <p v-if="!filtered.length" class="state">{{ copy.changelogPage.searchEmpty }}</p>
+      <div v-else class="cl-layout" v-reveal>
       <!-- 版本列表 -->
       <aside class="cl-list" aria-label="版本列表">
         <button
@@ -196,12 +284,12 @@ onMounted(async () => {
           <span class="tag tag-prod">{{ productName(rel.product) }}</span>
         </button>
         <button
-          v-if="visible < releases.length"
+          v-if="visible < filtered.length"
           class="cl-more"
           type="button"
           @click="visible += PAGE_SIZE"
         >
-          显示更多（剩余 {{ releases.length - visible }} 条）
+          显示更多（剩余 {{ filtered.length - visible }} 条）
         </button>
       </aside>
 
@@ -319,12 +407,148 @@ onMounted(async () => {
 .state-err {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.state-id {
+  min-width: 0;
+}
+
+.state-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.state-text {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  max-width: 64ch;
+}
+
+.state-act {
+  display: flex;
+  align-items: center;
   gap: 14px;
   flex-wrap: wrap;
 }
 
+.state-retry {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  transition:
+    border-color var(--dur) linear,
+    background-color var(--dur) linear;
+}
+
+.state-retry:hover {
+  border-color: var(--accent-text);
+  background: var(--surface-2);
+}
+
+.state-retry:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 .state-link {
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--accent-text);
+}
+
+/* ---- 筛选区：产品、通道、关键词 ---- */
+
+.cl-filters {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.cl-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cl-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  flex: 0 0 auto;
+}
+
+.cl-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cl-search-label {
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.cl-input {
+  width: 200px;
+  height: 32px;
+  padding: 0 52px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  appearance: none;
+  transition: border-color var(--dur) linear;
+}
+
+.cl-input:focus {
+  outline: none;
+  border-color: var(--accent-text);
+}
+
+.cl-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.cl-input::placeholder {
+  color: var(--ink-3);
+}
+
+.cl-clear {
+  position: absolute;
+  right: 12px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  transition: color var(--dur) linear;
+}
+
+.cl-clear:hover {
+  color: var(--accent-text);
+}
+
+.cl-stale {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-3);
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 
 /* ---- 产品筛选 ---- */
@@ -333,7 +557,6 @@ onMounted(async () => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
 }
 
 .cl-tab {
@@ -695,6 +918,16 @@ onMounted(async () => {
 @media (max-width: 860px) {
   .page {
     padding-top: 44px;
+  }
+
+  .cl-search {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .cl-input {
+    flex: 1 1 auto;
+    width: auto;
   }
 
   .cl-layout {

@@ -16,6 +16,7 @@ export interface PortableBuild {
   name: string
   url: string
   size: number
+  sha256?: string
 }
 
 export interface DesktopBuild {
@@ -25,6 +26,8 @@ export interface DesktopBuild {
   size: number
   publishedAt: string
   releaseUrl: string
+  /* GitHub 在资产上给出的 digest 字段，形如 sha256:xxxx；未给出时不展示校验值 */
+  sha256?: string
   portable?: PortableBuild
 }
 
@@ -41,6 +44,7 @@ interface RawAsset {
   name: string
   size: number
   browser_download_url: string
+  digest?: string | null
 }
 
 interface RawRelease {
@@ -57,6 +61,9 @@ interface RawRelease {
 const CACHE_KEY = 'csh-site-desktop-builds-v3'
 const CACHE_TTL = 30 * 60 * 1000
 const API_TIMEOUT = 10_000
+/* 单个仓库的整体等待上限：三个入口依次重试最坏要 30 秒，
+   页面不能一直转圈，超时即按未取到处理，先给出重试与手动入口。 */
+const REPO_DEADLINE = 12_000
 
 /* 先走国内可达的代理，再退回 GitHub 原型。 */
 function apiBases(repo: string): string[] {
@@ -86,8 +93,31 @@ async function fetchReleases(repo: string): Promise<RawRelease[] | null> {
   return null
 }
 
+function withDeadline<T>(task: Promise<T>, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(fallback), REPO_DEADLINE)
+    task.then(
+      (value) => {
+        window.clearTimeout(timer)
+        resolve(value)
+      },
+      () => {
+        window.clearTimeout(timer)
+        resolve(fallback)
+      },
+    )
+  })
+}
+
 function pickAsset(release: RawRelease, pattern: RegExp): RawAsset | undefined {
   return (release.assets ?? []).find((asset) => pattern.test(asset.name))
+}
+
+/* 只认 GitHub 返回的 sha256 digest；发布未附摘要的资产返回 undefined，页面据此隐藏校验行 */
+function digestOf(asset: RawAsset | undefined): string | undefined {
+  const digest = asset?.digest ?? ''
+  const match = /^sha256:([0-9a-f]{64})$/i.exec(digest.trim())
+  return match ? match[1].toLowerCase() : undefined
 }
 
 function buildOf(release: RawRelease, kind: PackageKind): DesktopBuild | null {
@@ -106,8 +136,14 @@ function buildOf(release: RawRelease, kind: PackageKind): DesktopBuild | null {
     size: installer.size,
     publishedAt: release.published_at,
     releaseUrl: release.html_url,
+    sha256: digestOf(installer),
     portable: portable
-      ? { name: portable.name, url: portable.browser_download_url, size: portable.size }
+      ? {
+          name: portable.name,
+          url: portable.browser_download_url,
+          size: portable.size,
+          sha256: digestOf(portable),
+        }
       : undefined,
   }
 }
@@ -134,12 +170,17 @@ function pickCrossplatform(releases: RawRelease[]): DesktopBuild | null {
   return null
 }
 
-function readCache(): DesktopBuilds | null {
+function readCache(allowStale = false): DesktopBuilds | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as { at?: number; builds?: DesktopBuilds }
-    if (typeof parsed.at !== 'number' || Date.now() - parsed.at > CACHE_TTL) return null
+    /* 时间戳非法说明缓存结构已变，不能当兜底数据用 */
+    if (typeof parsed.at !== 'number') return null
+    if (Date.now() - parsed.at > CACHE_TTL && !allowStale) {
+      /* 过期缓存在请求失败时仍可作为兜底：版本发布频率低，旧值比空页面有用 */
+      return null
+    }
     const builds = parsed.builds
     if (
       !builds ||
@@ -172,15 +213,24 @@ function writeCache(builds: DesktopBuilds): void {
   }
 }
 
-export async function resolveDesktopBuilds(): Promise<DesktopBuilds> {
-  const cached = readCache()
-  if (cached) return cached
+export interface DesktopBuildsResult {
+  builds: DesktopBuilds
+  /* 本次是否一个仓库都没取到；为 true 时页面给出重试与复制入口 */
+  failed: boolean
+}
+
+/* fresh=true 跳过缓存，用于页面上的“重新获取” */
+export async function resolveDesktopBuilds(options?: { fresh?: boolean }): Promise<DesktopBuildsResult> {
+  if (!options?.fresh) {
+    const cached = readCache()
+    if (cached) return { builds: cached, failed: false }
+  }
   /* 四个仓库并行取；任一失败不影响其余 */
   const [desktop, win7, android, crossplatform] = await Promise.all([
-    fetchReleases(DESKTOP_REPO),
-    fetchReleases(WIN7_REPO),
-    fetchReleases(ANDROID_REPO),
-    fetchReleases(CROSSPLATFORM_REPO),
+    withDeadline(fetchReleases(DESKTOP_REPO), null),
+    withDeadline(fetchReleases(WIN7_REPO), null),
+    withDeadline(fetchReleases(ANDROID_REPO), null),
+    withDeadline(fetchReleases(CROSSPLATFORM_REPO), null),
   ])
   const builds: DesktopBuilds = {
     stable: desktop ? pickBuild(desktop, 'stable') : null,
@@ -190,8 +240,16 @@ export async function resolveDesktopBuilds(): Promise<DesktopBuilds> {
     android: android ? pickBuild(android, 'android') : null,
     crossplatform: crossplatform ? pickCrossplatform(crossplatform) : null,
   }
-  if (desktop || win7 || android || crossplatform) writeCache(builds)
-  return builds
+  const anyOk = Boolean(desktop || win7 || android || crossplatform)
+  /* 只有四个仓库都返回才写缓存：超时或部分失败时写进去，
+     会把 null 版本钉住 30 分钟，网络恢复后主按钮仍显示“暂未获取版本信息”。 */
+  const allOk = Boolean(desktop && win7 && android && crossplatform)
+  if (allOk) writeCache(builds)
+  if (!anyOk) {
+    const stale = readCache(true)
+    if (stale) return { builds: stale, failed: true }
+  }
+  return { builds, failed: !anyOk }
 }
 
 /* ---- 加速下载 ---- */

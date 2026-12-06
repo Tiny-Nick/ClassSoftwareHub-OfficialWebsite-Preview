@@ -66,6 +66,7 @@ const target = computed(() => docsUrl(route.params.doc))
     <p class="micro eyebrow">{{ copy.nav.docs }}</p>
     <h1 class="title">{{ copy.docsSite.movedTitle }}</h1>
     <p class="note">{{ copy.docsSite.movedNote }}</p>
+    <p class="note-sub">{{ copy.docsSite.unavailableNote }}</p>
     <div class="actions">
       <a class="btn-solid" :href="target" rel="noopener">
         {{ copy.docsSite.action }}<span class="arr" aria-hidden="true">↗</span>
@@ -100,7 +101,16 @@ const target = computed(() => docsUrl(route.params.doc))
   font-size: var(--fs-lead);
   line-height: 1.85;
   color: var(--ink-2);
-  margin-bottom: 32px;
+  margin-bottom: 14px;
+}
+
+/* 跨域探测不可行，只能给静态提示，字号与正文区分开 */
+.note-sub {
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--ink-3);
+  margin-bottom: 30px;
+  max-width: 56ch;
 }
 
 .actions {

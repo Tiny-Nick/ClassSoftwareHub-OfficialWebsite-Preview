@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { detectPlatform, type DevicePlatform } from '../composables/useDeviceDetect'
 import { copy } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import {
@@ -28,9 +29,16 @@ const builds = ref<DesktopBuilds>({
   crossplatform: null,
 })
 const loading = ref(true)
+const loadFailed = ref(false)
 const busy = ref<Record<string, boolean>>({})
 const hint = ref<Record<string, string>>({})
 const hintTimers: Record<string, number> = {}
+/* 设备识别只影响排序与标注；未识别时三张平台卡照常并列。
+   detectPlatform 为同步函数，放在 setup 里直接取值，避免首帧先渲染三卡再折叠。 */
+const device = ref<DevicePlatform>(detectPlatform())
+const othersOpen = ref(false)
+const copyState = ref<Record<string, 'ok' | 'fail'>>({})
+const copyTimers: Record<string, number> = {}
 
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -49,6 +57,59 @@ function setHint(key: string, text: string): void {
   hint.value = { ...hint.value, [key]: text }
   window.clearTimeout(hintTimers[key])
   if (text) hintTimers[key] = window.setTimeout(() => setHint(key, ''), 6000)
+}
+
+/* 剪贴板：优先异步接口，非安全上下文（含 file:// 打开）退回选中复制 */
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    /* 落到下面的兜底 */
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  } catch {
+    return false
+  }
+}
+
+function flashCopy(key: string, state: 'ok' | 'fail'): void {
+  copyState.value = { ...copyState.value, [key]: state }
+  window.clearTimeout(copyTimers[key])
+  copyTimers[key] = window.setTimeout(() => {
+    const next = { ...copyState.value }
+    delete next[key]
+    copyState.value = next
+  }, 4000)
+}
+
+async function copyText(text: string, key: string): Promise<void> {
+  flashCopy(key, (await writeClipboard(text)) ? 'ok' : 'fail')
+}
+
+/* 失败提示按用途区分：校验值可手动选中，链接不行 */
+function copyLabel(key: string, idle: string, fail = copy.downloadPage.shaCopyFailed): string {
+  const state = copyState.value[key]
+  if (state === 'ok') return copy.downloadPage.shaCopied
+  if (state === 'fail') return fail
+  return idle
+}
+
+/* 校验值较长，页面只展示前 12 位，完整值经 title 与复制按钮取用 */
+function shortSha(sha: string): string {
+  return `${sha.slice(0, 12)}…`
 }
 
 async function startDownload(key: string, target: { url: string }): Promise<void> {
@@ -119,7 +180,8 @@ const platforms = computed<PlatformCard[]>(() => {
           solid: true,
           fallback: DESKTOP_RELEASES,
           emptyNote: d.stableNote,
-          hintKeys: ['stable'],
+          portableKey: 'stablePortable',
+          hintKeys: ['stable', 'stablePortable'],
         },
         {
           key: 'preview',
@@ -130,7 +192,8 @@ const platforms = computed<PlatformCard[]>(() => {
           fallback: DESKTOP_RELEASES,
           emptyNote: d.previewNote,
           flag: d.previewNote,
-          hintKeys: ['preview'],
+          portableKey: 'previewPortable',
+          hintKeys: ['preview', 'previewPortable'],
         },
       ],
     },
@@ -192,6 +255,47 @@ const platforms = computed<PlatformCard[]>(() => {
   ]
 })
 
+/* 当前设备对应的推荐卡：Windows 归到 Win10 及以上，Android 归到安卓卡 */
+const recommendedId = computed(() => {
+  if (device.value === 'win-x64' || device.value === 'win-arm64') return 'win10'
+  if (device.value === 'android') return 'android'
+  return ''
+})
+
+const deviceLabel = computed(() => {
+  if (device.value === 'win-x64') return copy.downloadPage.deviceWindowsX64
+  if (device.value === 'win-arm64') return copy.downloadPage.deviceWindowsArm
+  if (device.value === 'android') return copy.downloadPage.deviceAndroid
+  return copy.downloadPage.deviceUnknown
+})
+
+/* “已识别 / 未能识别”是两种状态，不能拼在同一句里 */
+const deviceKey = computed(() =>
+  device.value === 'unknown' ? copy.downloadPage.detectFailed : copy.downloadPage.detected,
+)
+
+/* 有过期缓存兜底时版本块仍有内容，失败提示不能写成“取不到版本信息” */
+const hasBuilds = computed(() => Object.values(builds.value).some((build) => build !== null))
+
+/* 失败时复制哪一页的发布地址：跟随推荐卡，未识别时给桌面版 */
+const releasePage = computed(() =>
+  recommendedId.value === 'android' ? ANDROID_RELEASES : DESKTOP_RELEASES,
+)
+
+const orderedPlatforms = computed(() => {
+  const list = platforms.value
+  if (!recommendedId.value) return list
+  return [...list].sort((a, b) => Number(b.id === recommendedId.value) - Number(a.id === recommendedId.value))
+})
+
+/* 识别成功时默认只留推荐卡，其余折叠；识别失败则不折叠，避免误判挡住安装包 */
+const visiblePlatforms = computed(() => {
+  if (!recommendedId.value || othersOpen.value) return orderedPlatforms.value
+  return orderedPlatforms.value.filter((card) => card.id === recommendedId.value)
+})
+
+const hiddenCount = computed(() => platforms.value.length - visiblePlatforms.value.length)
+
 /* 跨平台实验包独立取用，不与平台卡共享版本块结构 */
 const xp = computed(() => builds.value.crossplatform)
 
@@ -211,13 +315,21 @@ function portableOf(item: VersionItem) {
   return item.portableKey ? (item.build?.portable ?? null) : null
 }
 
-onMounted(async () => {
-  builds.value = await resolveDesktopBuilds()
+async function loadBuilds(fresh = false): Promise<void> {
+  loading.value = true
+  const result = await resolveDesktopBuilds({ fresh })
+  builds.value = result.builds
+  loadFailed.value = result.failed
   loading.value = false
+}
+
+onMounted(async () => {
+  await loadBuilds()
 })
 
 onUnmounted(() => {
   Object.values(hintTimers).forEach((timer) => window.clearTimeout(timer))
+  Object.values(copyTimers).forEach((timer) => window.clearTimeout(timer))
 })
 </script>
 
@@ -226,15 +338,49 @@ onUnmounted(() => {
     <header class="page-head" v-reveal>
       <h1 class="page-title">{{ copy.download.title }}</h1>
       <p class="page-lede">{{ copy.download.lede }}</p>
+      <p class="device-line">
+        <span class="device-key">{{ deviceKey }}</span>
+        <span class="device-val">{{ deviceLabel }}</span>
+      </p>
     </header>
 
+    <!-- 版本信息取不到时给出原因与出口，不留空白等待 -->
+    <div v-if="loadFailed" class="loadfail" role="status" v-reveal>
+      <div class="loadfail-id">
+        <b class="loadfail-title">
+          {{ hasBuilds ? copy.downloadPage.staleTitle : copy.downloadPage.loadFailTitle }}
+        </b>
+        <p class="loadfail-text">
+          {{ hasBuilds ? copy.downloadPage.staleText : copy.downloadPage.loadFailText }}
+        </p>
+      </div>
+      <div class="loadfail-act">
+        <button type="button" class="btn-ghost" :disabled="loading" @click="loadBuilds(true)">
+          {{ copy.downloadPage.retry }}
+        </button>
+        <button type="button" class="vlink" @click="copyText(releasePage, 'releases')">
+          {{ copyLabel('releases', copy.downloadPage.copyLink, copy.downloadPage.copyFailed) }}
+        </button>
+      </div>
+    </div>
+
     <!-- 按平台分区：三张等宽卡，卡内版本块结构完全一致 -->
-    <div class="platforms" v-reveal>
-      <article v-for="card in platforms" :key="card.id" class="platform">
+    <div class="platforms" :class="{ 'is-compact': recommendedId && !othersOpen }" v-reveal>
+      <article
+        v-for="card in visiblePlatforms"
+        :key="card.id"
+        class="platform"
+        :class="{ 'is-pick': card.id === recommendedId }"
+      >
         <header class="pf-head">
           <img class="pf-ico" :src="publicUrl(card.icon)" alt="" width="48" height="48" />
           <div class="pf-id">
-            <h2 class="pf-name">{{ card.title }}</h2>
+            <div class="pf-name-line">
+              <h2 class="pf-name">{{ card.title }}</h2>
+              <span v-if="card.id === recommendedId" class="pf-pick">
+                {{ copy.downloadPage.recommended }}
+              </span>
+            </div>
             <p class="pf-req">{{ card.requirement }}</p>
           </div>
         </header>
@@ -272,6 +418,19 @@ onUnmounted(() => {
             <!-- 元信息独占一行，不与按钮争宽度 -->
             <p class="ver-meta">{{ metaText(item) }}</p>
 
+            <!-- 校验值：发布未附摘要时不显示，不做占位 -->
+            <p v-if="item.build?.sha256" class="ver-sha">
+              <span class="sha-key">{{ copy.downloadPage.shaLabel }}</span>
+              <code class="sha-val" :title="item.build.sha256">{{ shortSha(item.build.sha256) }}</code>
+              <button
+                type="button"
+                class="sha-copy"
+                @click="copyText(item.build!.sha256!, item.key)"
+              >
+                {{ copyLabel(item.key, copy.downloadPage.shaCopy) }}
+              </button>
+            </p>
+
             <div class="ver-links">
               <span v-if="item.flag" class="ver-flag">{{ item.flag }}</span>
               <button
@@ -301,6 +460,15 @@ onUnmounted(() => {
 
         <p class="pf-foot">{{ card.foot }}</p>
       </article>
+
+      <!-- 识别成功时默认收起其余平台，此处给出展开入口与剩余数量 -->
+      <div v-if="recommendedId" class="pf-more">
+        <button type="button" class="vlink" @click="othersOpen = !othersOpen">
+          {{ othersOpen ? copy.downloadPage.othersHide : copy.downloadPage.othersShow }}
+          <span v-if="!othersOpen" class="pf-more-count">{{ hiddenCount }}</span>
+          <span aria-hidden="true">{{ othersOpen ? '↑' : '↓' }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- 跨平台实验版：前瞻实验性质，独立成区，不与三张正式平台卡并列 -->
@@ -350,7 +518,16 @@ onUnmounted(() => {
       <p class="xp-foot">{{ copy.download.xpFoot }}</p>
     </section>
 
-    <!-- 非安装包入口：收成一行，不再与平台卡并列 -->
+    <!-- 选包说明：差异与系统要求，紧接平台区，不与入口区混排 -->
+    <div class="explain" v-reveal>
+      <div class="explain-main">
+        <b class="explain-title">{{ copy.downloadPage.versionDiffTitle }}</b>
+        <p class="explain-text">{{ copy.downloadPage.versionDiffText }}</p>
+      </div>
+      <p class="explain-note">{{ copy.downloadPage.requirementNote }}</p>
+    </div>
+
+    <!-- 非安装包入口：收成一行，不与平台卡并列 -->
     <div class="others" v-reveal>
       <h2 class="others-title">{{ copy.download.otherTitle }}</h2>
       <div class="others-links">
@@ -844,11 +1021,222 @@ onUnmounted(() => {
   transform: translateX(2px);
 }
 
+/* ---- 设备识别与推荐 ---- */
+
+.device-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.device-val {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-name-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pf-pick {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 1px 9px;
+  white-space: nowrap;
+}
+
+.platform.is-pick {
+  border-color: var(--accent-strong);
+  box-shadow: var(--shadow-card);
+}
+
+/* 只留推荐卡时改为两列：卡片在左，展开入口在右，避免单卡缩在三分之一宽度里 */
+.platforms.is-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.platforms.is-compact .pf-more {
+  grid-column: 2;
+  align-self: start;
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+.platforms.is-compact .platform {
+  grid-column: 1;
+}
+
+.pf-more {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.pf-more .vlink {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.pf-more .vlink:hover {
+  color: var(--accent-text);
+}
+
+.pf-more-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+/* ---- 加载失败兜底 ---- */
+
+.loadfail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+  padding: 16px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.loadfail-id {
+  min-width: 0;
+}
+
+.loadfail-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.loadfail-text {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+
+.loadfail-act {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* 兜底区里的次要动作需要可点感知，不用默认的浅灰 */
+.loadfail-act .vlink {
+  color: var(--accent-text);
+  font-size: 12.5px;
+}
+
+/* ---- 校验值 ---- */
+
+.ver-sha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.sha-key {
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+
+.sha-val {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11px;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 6px;
+  cursor: help;
+  overflow-wrap: anywhere;
+}
+
+.sha-copy {
+  font-size: 11px;
+  color: var(--accent-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sha-copy:hover {
+  color: var(--accent-strong);
+}
+
+/* ---- 选包说明 ---- */
+
+.explain {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.explain-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.explain-text {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--ink-2);
+}
+
+.explain-note {
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--ink-3);
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
 /* ---- 窄屏 ---- */
 
 @media (max-width: 1000px) {
   .platforms {
     grid-template-columns: 1fr;
+  }
+
+  .platforms.is-compact {
+    grid-template-columns: 1fr;
+  }
+
+  .platforms.is-compact .platform,
+  .platforms.is-compact .pf-more {
+    grid-column: auto;
   }
 
   .pf-desc {

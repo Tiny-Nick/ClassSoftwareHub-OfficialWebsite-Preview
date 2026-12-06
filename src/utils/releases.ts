@@ -34,12 +34,15 @@ let pending: Promise<GhRelease[]> | null = null
 const CACHE_KEY = 'csh-site-releases'
 const CACHE_TTL = 30 * 60 * 1000
 
-function readCache(): GhRelease[] | null {
+function readCache(allowStale = false): GhRelease[] | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
     const cached = JSON.parse(raw) as { at: number; list: GhRelease[] }
-    return Date.now() - cached.at < CACHE_TTL ? cached.list : null
+    if (Array.isArray(cached.list) && cached.list.length === 0) return null
+    if (Date.now() - cached.at < CACHE_TTL) return cached.list
+    /* 请求失败时用过期缓存兜底：发布频率低，旧记录比空白页有用 */
+    return allowStale && Array.isArray(cached.list) ? cached.list : null
   } catch {
     return null
   }
@@ -53,13 +56,38 @@ function writeCache(list: GhRelease[]): void {
   }
 }
 
-export function loadReleases(): Promise<GhRelease[]> {
-  if (!pending) {
-    const cached = readCache()
-    pending = cached ? Promise.resolve(cached) : fetchAll().then((list) => {
+/* 是否退回过期缓存；更新日志页据此给出“展示的是上次记录”的说明 */
+let servedStale = false
+
+export function lastLoadWasStale(): boolean {
+  return servedStale
+}
+
+function loadFromCacheOrFetch(): Promise<GhRelease[]> {
+  const cached = readCache()
+  if (cached) return Promise.resolve(cached)
+  return fetchAll().then(
+    (list) => {
       writeCache(list)
+      servedStale = false
       return list
-    })
+    },
+    (error: unknown) => {
+      const stale = readCache(true)
+      if (stale) {
+        servedStale = true
+        return stale
+      }
+      throw error
+    },
+  )
+}
+
+/* fresh=true 跳过进程内与本地缓存，用于页面上的“重新获取” */
+export function loadReleases(options?: { fresh?: boolean }): Promise<GhRelease[]> {
+  if (options?.fresh) pending = null
+  if (!pending) {
+    pending = loadFromCacheOrFetch()
     pending.catch(() => {
       pending = null
     })

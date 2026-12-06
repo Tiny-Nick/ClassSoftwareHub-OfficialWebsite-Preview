@@ -3,6 +3,9 @@ import { RouterView } from 'vue-router'
 
 import SiteFooter from './components/SiteFooter.vue'
 import SiteHeader from './components/SiteHeader.vue'
+import { usePageMeta } from './composables/usePageMeta'
+
+usePageMeta()
 </script>
 
 <template>

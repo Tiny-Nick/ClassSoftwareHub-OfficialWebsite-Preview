@@ -21,6 +21,8 @@ export const copy = {
     action: '前往文档站',
     movedTitle: '文档已迁至独立文档站',
     movedNote: '站内文档不再更新；使用说明、常见问题与开发文档统一在文档站查阅。',
+    /* 跨域限制下无法从本站探测文档站存活，故只给静态提示，不做自动判断 */
+    unavailableNote: '若文档站当前无法打开，多为本机网络到该站的连接问题，可稍后重试或换网络访问；站内已不再保留文档正文。',
     backHome: '返回首页',
   },
   nav: {
@@ -233,6 +235,89 @@ export const copy = {
     xpNote: '暂未获取预览包信息，可从发布页下载',
     xpRepoLink: '实验仓库',
     xpFoot: '请解压至独立目录后运行其中的可执行文件',
+  },
+  /* 下载页交互补充：设备识别、校验值与加载失败兜底。
+     识别结果只决定排序与标注，不隐藏任何安装包，避免误判把用户挡在门外。 */
+  downloadPage: {
+    detected: '已识别当前设备',
+    deviceWindowsX64: 'Windows（x64）',
+    deviceWindowsArm: 'Windows（ARM64）',
+    deviceAndroid: 'Android',
+    deviceUnknown: '请按系统选择安装包',
+    detectFailed: '未能识别当前设备',
+    recommended: '当前设备推荐',
+    othersShow: '显示其他平台',
+    othersHide: '收起其他平台',
+    shaLabel: 'SHA256',
+    shaCopy: '复制',
+    shaCopied: '已复制',
+    shaCopyFailed: '复制失败，请手动选中校验值',
+    copyFailed: '复制失败，请手动选中后复制',
+    versionDiffTitle: '安装版与便携版',
+    versionDiffText:
+      '安装版写入系统，生成开始菜单与卸载入口；便携版解压至任意目录直接运行，不写注册表，便于放在移动硬盘或还原卡环境使用。两者功能一致；发布中未附便携包的版本不显示便携入口。',
+    requirementNote: '各卡标注的版本为最低系统要求；安装包自包含运行时，无需另行安装运行库。',
+    loadFailTitle: '暂时无法获取版本信息',
+    loadFailText:
+      'GitHub 接口与加速节点均未响应，可能由网络受限或接口限流引起。可复制发布页地址手动选择安装包，或稍后重试。',
+    retry: '重新获取',
+    copyLink: '复制发布页地址',
+    /* 有过期缓存可用时，标题与正文改为“展示旧记录”，避免与下方版本块矛盾 */
+    staleTitle: '当前展示的是上次获取的版本信息',
+    staleText: '获取最新版本信息失败，可稍后重试；下方版本信息与下载入口仍可使用。',
+  },
+  /* 更新日志页交互补充：通道筛选、版本号搜索与失败重试 */
+  changelogPage: {
+    searchLabel: '搜索版本',
+    searchPlaceholder: '版本号或标题关键词',
+    searchClear: '清除',
+    retry: '重新获取',
+    loadFailTitle: '暂时无法获取发布记录',
+    loadFailText: '可能由网络受限或 GitHub 接口限流引起；可稍后重试，或直接到 GitHub 查看。',
+    cachedNote: '当前展示的是上次获取的记录，获取新记录失败',
+    searchEmpty: '没有匹配当前关键词的版本记录。',
+  },
+  notFound: {
+    eyebrow: '404',
+    title: '页面不存在',
+    note: '该地址在本站没有对应页面。链接可能已失效，或文档正文已迁至独立文档站。',
+    home: '返回首页',
+    download: '前往下载',
+  },
+  /* 页面元信息：每个路由各自的标题与描述，由 App.vue 统一写入。
+     canonical 与 og:url 需与 robots.txt、sitemap.xml 中的域名保持一致。 */
+  meta: {
+    pages: {
+      home: {
+        title: 'ClassSoftwareHub · 一款电教委的图吧工具箱',
+        description:
+          'ClassSoftwareHub 官网。一款电教委的图吧工具箱：课堂常用软件按分类整理，支持多来源下载与后台接续；Hub AI 依据使用需求推荐软件，并内置磁盘清理、函数绘图等工具。',
+      },
+      download: {
+        title: '下载 · ClassSoftwareHub',
+        description:
+          '按设备选择 ClassSoftwareHub 安装包：Windows 10 及以上、Windows 7 兼容版、Android 版与跨平台实验版；安装包经加速节点分发，节点不可用时改用 GitHub 直连。',
+      },
+      changelog: {
+        title: '更新日志 · ClassSoftwareHub',
+        description:
+          'ClassSoftwareHub 站点与客户端的版本记录，按产品与通道筛选，可按版本号检索；正式版与预览版的改动逐条列出。',
+      },
+      github: {
+        title: 'GitHub · ClassSoftwareHub',
+        description:
+          'ClassSoftwareHub 各端源码仓库、Releases 发布入口与文档仓库汇总，项目以 GPL-3.0-only 许可开源。',
+      },
+      docs: {
+        title: '文档已迁至独立文档站 · ClassSoftwareHub',
+        description:
+          '站内文档已迁至 docs.classsoftwarehub.cn，使用说明、常见问题与开发文档统一在文档站查阅。',
+      },
+      notFound: {
+        title: '页面不存在 · ClassSoftwareHub',
+        description: '该地址在本站没有对应页面，可返回首页或前往下载页。',
+      },
+    },
   },
   github: {
     title: 'GitHub',
