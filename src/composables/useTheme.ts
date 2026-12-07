@@ -185,13 +185,15 @@ export function toggleTheme(origin?: { x: number; y: number }): void {
   setTheme(next, origin)
 }
 
-/* 回到跟随系统：清掉本地选择，立即对齐当前系统主题 */
-export function useSystemTheme(origin?: { x: number; y: number }): void {
+/* 回到跟随系统：清掉本地选择，立即对齐当前系统主题。
+   目前界面只有一个切换按钮，没有独立的“跟随系统”入口，
+   这个函数留给后续做成三态开关时直接用。 */
+export function useSystemTheme(): void {
   followsSystem.value = true
   try {
     window.localStorage.removeItem(STORAGE_KEY)
   } catch {
     /* 忽略存储异常 */
   }
-  setTheme(systemTheme(), origin)
+  setTheme(systemTheme())
 }
