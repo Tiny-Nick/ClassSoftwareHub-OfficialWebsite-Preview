@@ -30,6 +30,8 @@ export const copyEn: typeof copyZh = {
     mainAria: 'Main navigation',
     switchToEnglish: 'Switch to English',
     switchToChinese: 'Switch to Chinese',
+    themeToDark: 'Switch to dark mode',
+    themeToLight: 'Switch to light mode',
   },
   hero: {
     titlePre: "The class IT admin's ",

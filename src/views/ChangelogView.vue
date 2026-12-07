@@ -671,9 +671,9 @@ onMounted(() => {
 }
 
 .tag-latest {
-  color: #1a7f37;
-  border: 1px solid #b8e0c4;
-  background: #eaf7ee;
+  color: var(--ok);
+  border: 1px solid var(--ok-line);
+  background: var(--ok-bg);
 }
 
 .tag-pre {

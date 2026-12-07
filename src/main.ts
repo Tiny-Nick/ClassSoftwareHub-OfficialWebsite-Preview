@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 
 import App from './App.vue'
+import { initTheme } from './composables/useTheme'
 import { router } from './router'
 import './styles/tokens.css'
 
@@ -21,6 +22,10 @@ function createRevealObserver(): IntersectionObserver | null {
     { threshold: 0.12, rootMargin: '0px 0px -6% 0px' },
   )
 }
+
+/* 主题先于挂载生效：首帧就已经带着 html[data-theme]，
+   不会出现浅色闪一下再变深的跳变 */
+initTheme()
 
 const app = createApp(App)
 app.use(router)

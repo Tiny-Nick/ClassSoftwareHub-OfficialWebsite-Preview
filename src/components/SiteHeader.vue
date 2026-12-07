@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 
 import { copy, locale, toggleLocale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
+import { theme, toggleTheme } from '../composables/useTheme'
 
 /* 滚动反馈：离开页面顶部时为页头加一层轻阴影，与内容区分层 */
 const scrolled = ref(false)
@@ -14,6 +15,12 @@ function onScroll() {
 
 onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
 onUnmounted(() => window.removeEventListener('scroll', onScroll))
+
+/* 圆从按钮中心扩散，视线落点就是过渡起点 */
+function onToggleTheme(event: MouseEvent): void {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  toggleTheme({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+}
 </script>
 
 <template>
@@ -40,6 +47,42 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
         >
         <RouterLink :to="{ name: 'changelog' }" class="lnk">{{ copy.nav.changelog }}</RouterLink>
       </nav>
+
+      <button
+        type="button"
+        class="theme"
+        :aria-label="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
+        :title="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
+        @click="onToggleTheme"
+      >
+        <!-- 图标只做视觉提示：深色下显示太阳（点击回到浅色），浅色下显示月亮 -->
+        <svg
+          v-if="theme === 'dark'"
+          class="theme-ico"
+          viewBox="0 0 24 24"
+          width="15"
+          height="15"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path
+            d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+        <svg v-else class="theme-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <path
+            d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.7 8.7 0 1 0 10.7 10.7Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
 
       <button
         type="button"
@@ -146,8 +189,42 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   color: var(--ink-2);
 }
 
-.lang {
+.theme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
   margin-left: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    color var(--dur) linear,
+    border-color var(--dur) linear,
+    background-color var(--dur) linear,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+/* 按压先给一个即时反馈，不必等扩散动画起步 */
+.theme:active {
+  transform: scale(0.92);
+}
+
+.theme:hover {
+  color: var(--ink);
+  border-color: var(--accent-text);
+  background: var(--surface-2);
+}
+
+.theme-ico {
+  display: block;
+}
+
+.lang {
+  margin-left: 8px;
   padding: 5px 9px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
@@ -160,7 +237,13 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
   transition:
     color var(--dur) linear,
     border-color var(--dur) linear,
-    background-color var(--dur) linear;
+    background-color var(--dur) linear,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+/* 按压先给一个即时反馈，不必等扩散动画起步 */
+.theme:active {
+  transform: scale(0.92);
 }
 
 .lang:hover {
@@ -194,7 +277,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
     font-size: 13px;
   }
 
-  .lang {
+  .theme {
     margin-left: auto;
   }
 }

@@ -1,8 +1,10 @@
-/* 设计层：白色主题。底白 / 卡面白 / 蓝强调 #AFC4D9（品牌色）。
+/* 设计层：浅色为主题默认值。底白 / 卡面白 / 蓝强调 #AFC4D9（品牌色）。
    层级由 1px 边线产生；圆角 6/10/14px。
    禁用：渐变、发光、玻璃拟态、渐变文字、大面积软阴影。
    #AFC4D9 作为浅蓝品牌色用于填充、边框与高亮背景；
-   在白底上作文字时改用派生深蓝 --accent-text 以保证对比度。 */
+   在白底上作文字时改用派生深蓝 --accent-text 以保证对比度。
+   深色主题仅覆盖同一组变量（见 :root[data-theme='dark']），
+   组件样式不写死颜色，切换主题不需要改动任何视图文件。 */
 
 :root {
   --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
@@ -22,6 +24,10 @@
   --dur-fast: 160ms;
   --dur-reveal: 640ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 主题扩散：半径按时间的平方根推进，覆盖面积近似匀速，
+     所以前半程不会“一闪就没”，收尾也不拖 */
+  --sweep-dur: 520ms;
+  --sweep-fade: 200ms;
   --shadow-1: 0 2px 8px rgba(20, 30, 50, 0.06);
   --shadow-2: 0 8px 28px rgba(20, 30, 50, 0.1);
 
@@ -44,7 +50,42 @@
   --glow: rgba(175, 196, 217, 0.22);
   --shadow-card: 0 1px 2px rgba(20, 30, 50, 0.05);
 
+  /* 氛围网格线：浅色为深蓝淡线，深色改为浅蓝淡线 */
+  --grid-line: rgba(31, 53, 90, 0.1);
+
+  /* 语义色：更新日志的“最新”标签 */
+  --ok: #1a7f37;
+  --ok-line: #b8e0c4;
+  --ok-bg: #eaf7ee;
+
   color-scheme: light;
+}
+
+/* 深色主题：低饱和蓝灰底，保留 1px 边线与品牌蓝作为强调。
+   不用纯黑，避免大块死黑与白字对比过强产生的闪烁感。 */
+:root[data-theme='dark'] {
+  --paper: #0e1319;
+  --surface: #151b23;
+  --surface-2: #1b222c;
+  --ink: #e7edf5;
+  --ink-2: #a7b2c1;
+  --ink-3: #8592a3;
+  --line: #252e3a;
+  --line-strong: #3a4655;
+  --accent: #3f6f96;
+  --accent-strong: #5286b0;
+  --accent-text: #93bcdb;
+  --accent-ink: #f2f8fd;
+  --glow: rgba(120, 170, 210, 0.18);
+  --shadow-1: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --grid-line: rgba(140, 180, 220, 0.07);
+  --ok: #6fcf97;
+  --ok-line: #2f6242;
+  --ok-bg: #16281d;
+
+  color-scheme: dark;
 }
 
 @media (max-width: 640px) {
@@ -65,19 +106,32 @@ body {
   padding: 0;
 }
 
-body {
-  /* 氛围层：22px 细线网格（工程图纸感），1px hairline，约 10% 深度 */
+html {
+  /* 底色挂在 html 上：切主题时只重绘视口大小的画布，不必铺满整篇文档 */
   background-color: var(--paper);
-  background-image:
-    linear-gradient(to right, rgba(31, 53, 90, 0.1) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(31, 53, 90, 0.1) 1px, transparent 1px);
-  background-size: 22px 22px;
+}
+
+body {
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: 1.75;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* 氛围层：22px 细线网格（工程图纸感），1px hairline，约 10% 深度。
+   固定在视口上单独绘制，避免切主题时按文档高度整页重绘。 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 h1,
@@ -203,3 +257,52 @@ button {
   }
 }
 
+/* ---- 主题切换：合成层圆形扩散 ----
+   一层 fixed 的正圆，从切换按钮中心放大盖住视口；圆内铺的是新主题的底色，
+   所以盖满后切换变量没有任何色差。整个过程只有 transform / opacity，
+   不参与重排重绘；整页样式重算被挡在不透明遮罩之后，不在动画帧里。 */
+
+.theme-sweep {
+  position: fixed;
+  z-index: 9998;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: scale(0);
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background-color: var(--paper);
+}
+
+.theme-sweep.is-active {
+  transform: scale(1);
+  transition: transform var(--sweep-dur) cubic-bezier(0.4, 0, 0.2, 1);
+  /* 半径 = sqrt(进度)：y 值为 0..1 的平方根采样，旧内核不认就退回上一条 */
+  transition-timing-function: linear(
+    0,
+    0.224,
+    0.316,
+    0.387,
+    0.447,
+    0.5,
+    0.548,
+    0.592,
+    0.632,
+    0.671,
+    0.707,
+    0.742,
+    0.775,
+    0.806,
+    0.837,
+    0.866,
+    0.894,
+    0.922,
+    0.949,
+    0.975,
+    1
+  );
+}
+
+.theme-sweep.is-done {
+  opacity: 0;
+  transition: opacity var(--sweep-fade) linear;
+}

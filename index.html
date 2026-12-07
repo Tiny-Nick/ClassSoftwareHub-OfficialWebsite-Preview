@@ -18,6 +18,24 @@
     </script>
     <link rel="icon" href="./favicon.ico" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      /* 主题：Vue 启动前先把 data-theme 落到 html 上，避免深浅色闪屏。
+         没有本地记录时跟随系统，与 useTheme.ts 的取值顺序保持一致。 */
+      try {
+        var stored = localStorage.getItem('csh-theme')
+        var mode =
+          stored === 'light' || stored === 'dark'
+            ? stored
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+        document.documentElement.setAttribute('data-theme', mode)
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta && mode === 'dark') meta.setAttribute('content', '#0e1319')
+      } catch (e) {
+        /* localStorage 或 matchMedia 不可用时保留默认浅色 */
+      }
+    </script>
     <!-- canonical 与 og:url 取当前部署地址，与 robots.txt、sitemap.xml 保持一致；
          hash 路由下内页共用一个文档地址，不做逐页 canonical。 -->
     <link rel="canonical" href="https://tiny-nick.github.io/ClassSoftwareHub-OfficialWebsite-Preview/" />

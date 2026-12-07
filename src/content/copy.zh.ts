@@ -34,6 +34,8 @@ export const copyZh = {
     mainAria: '主导航',
     switchToEnglish: '切换到英文',
     switchToChinese: '切换到中文',
+    themeToDark: '切换到深色模式',
+    themeToLight: '切换到浅色模式',
   },
   hero: {
     titlePre: '一款电教委的',
