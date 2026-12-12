@@ -101,7 +101,7 @@ onMounted(async () => {
     <div class="shot-frame">
       <img
         class="shot-img"
-        :src="publicUrl('/shots/shot-software.png')"
+        :src="publicUrl('/shots/shot-software.webp')"
         :alt="copy.hero.shotCaption"
         width="1920"
         height="1020"
@@ -185,7 +185,7 @@ onMounted(async () => {
     <figure class="detail-shot">
       <div class="shot-frame">
         <img
-          :src="publicUrl('/shots/shot-app-home.png')"
+          :src="publicUrl('/shots/shot-app-home.webp')"
           :alt="copy.detail.shotCaption"
           width="1920"
           height="1020"
