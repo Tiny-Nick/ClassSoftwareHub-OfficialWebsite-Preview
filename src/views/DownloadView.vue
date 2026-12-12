@@ -64,38 +64,6 @@ async function resolveTarget(url: string): Promise<'self' | 'mirror' | 'github'>
   return 'mirror'
 }
 
-const modules = computed(() => [
-  {
-    title: locale.value === 'en' ? 'File download accelerator' : '文件下载加速',
-    desc:
-      locale.value === 'en'
-        ? 'Signed one-time links, generated automatically per download.'
-        : '自动向本站换取一次性签名直链，失败回退前缀地址。',
-    url: 'https://download.classsoftwarehub.cn/',
-  },
-  {
-    title: locale.value === 'en' ? 'GitHub site accelerator' : 'GitHub 全站加速',
-    desc:
-      locale.value === 'en'
-        ? 'Full-site proxy: pages, repos, API, Git and release assets.'
-        : '全站代理：页面、仓库、API、Git 与 Release 资源。',
-    url: 'https://download.classsoftwarehub.cn:8426/',
-  },
-  {
-    title: locale.value === 'en' ? 'Repository reader (read-only)' : '仓库只读浏览',
-    desc:
-      locale.value === 'en'
-        ? 'Read-only repository area, embeddable inside the GitHub page.'
-        : '只读仓库区，可在 GitHub 页面内嵌打开。',
-    url: 'https://gh.classsoftwarehub.cn/',
-  },
-  {
-    title: locale.value === 'en' ? 'Documentation site' : '文档站',
-    desc:
-      locale.value === 'en' ? 'Install guides and FAQ, on the same acceleration stack.' : '安装说明与常见问题，同样走自建加速。',
-    url: 'https://docs.classsoftwarehub.cn/',
-  },
-])
 
 const builds = ref<DesktopBuilds>({
   stable: null,
@@ -514,16 +482,6 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <h2 class="mod-head">{{ locale === 'en' ? 'Self-hosted modules' : '自建加速模块' }}</h2>
-    <ul class="mod-grid">
-      <li v-for="m in modules" :key="m.url" class="mod-card">
-        <a :href="m.url" target="_blank" rel="noopener">
-          <b class="mod-title">{{ m.title }}</b>
-          <span class="mod-desc">{{ m.desc }}</span>
-          <span class="mod-url">{{ m.url.replace('https://', '') }} ↗</span>
-        </a>
-      </li>
-    </ul>
 
     <!-- 版本信息取不到时给出原因与出口，不留空白等待 -->
     <div v-if="loadFailed" class="loadfail" role="status" v-reveal>
@@ -1753,7 +1711,7 @@ onUnmounted(() => {
   }
 }
 
-/* ---- 下载入口带 / 自建加速模块 ---- */
+/* ---- 下载线路选择 ---- */
 .hub-band {
   margin-top: 28px;
 }
@@ -1812,64 +1770,13 @@ onUnmounted(() => {
   color: var(--ink-3);
 }
 
-.mod-head {
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  margin: 40px 0 16px;
-}
 
-.mod-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
 
-.mod-card a {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  height: 100%;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  transition:
-    border-color var(--dur) linear,
-    background-color var(--dur) linear;
-}
 
-.mod-card a:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
-}
 
-.mod-title {
-  font-size: 14px;
-  font-weight: 700;
-}
 
-.mod-desc {
-  font-size: 12px;
-  line-height: 1.65;
-  color: var(--ink-2);
-}
 
-.mod-url {
-  margin-top: auto;
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-
-@media (max-width: 1080px) {
-  .mod-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 @media (max-width: 860px) {
-  .mod-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
