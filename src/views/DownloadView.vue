@@ -25,8 +25,6 @@ const ANDROID_RELEASES = 'https://github.com/c1201y/ClassSoftwareHub-Android/rel
 const XP_REPO_URL = 'https://github.com/HelloCHLdev/ClassSoftwareHubCrossPlatformEdition'
 const XP_RELEASES = 'https://github.com/Tiny-Nick/ClassSoftwareHub-OfficialWebsite-Preview/releases'
 const REPO_URL = 'https://github.com/c1201y/ClassSoftwareHub'
-/* 主站下载中心（多通道）：入口统一指过去，避免两站维护两套发版清单 */
-const HUB_URL = 'https://classsoftwarehub.cn/#/desktop'
 const OFFICIAL_CHANNEL_ID = 'github'
 
 const channelId = ref(preferredChannelId())
@@ -492,17 +490,8 @@ onUnmounted(() => {
       </p>
     </header>
 
-    <!-- 下载入口：主站多通道 + 本站线路选择（自建节点自动签名） -->
+    <!-- 下载线路：本站自建节点（自动签名）+ 公益镜像 + GitHub 官方 -->
     <section class="hub-band" v-reveal>
-      <a class="hub-main" :href="HUB_URL" target="_blank" rel="noopener">
-        <span class="hub-k">{{ locale === 'en' ? 'Download center · all channels' : '下载中心 · 多通道' }}</span>
-        <span class="hub-t">classsoftwarehub.cn/#/desktop ↗</span>
-        <span class="hub-d">{{
-          locale === 'en'
-            ? 'Stable / Preview / Win7 / Android with AtomGit, public mirrors and the self-hosted accelerator.'
-            : '稳定版 / 预览版 / Win7 / 安卓，含 AtomGit、公益镜像与本站自建加速线路。'
-        }}</span>
-      </a>
       <div class="hub-side">
         <b class="chan-head">{{ locale === 'en' ? 'Download route' : '下载线路' }}</b>
         <div class="chan-row">
@@ -1766,47 +1755,7 @@ onUnmounted(() => {
 
 /* ---- 下载入口带 / 自建加速模块 ---- */
 .hub-band {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 16px;
   margin-top: 28px;
-}
-
-.hub-main {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 20px 22px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  transition:
-    border-color var(--dur) linear,
-    background-color var(--dur) linear;
-}
-
-.hub-main:hover {
-  border-color: var(--accent-text);
-  background: var(--surface-2);
-}
-
-.hub-k {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--accent-text);
-}
-
-.hub-t {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.hub-d {
-  font-size: 12.5px;
-  line-height: 1.7;
-  color: var(--ink-2);
 }
 
 .hub-side {
@@ -1919,9 +1868,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 860px) {
-  .hub-band {
-    grid-template-columns: 1fr;
-  }
   .mod-grid {
     grid-template-columns: 1fr;
   }
