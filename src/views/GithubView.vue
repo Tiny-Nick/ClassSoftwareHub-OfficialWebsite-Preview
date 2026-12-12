@@ -1,6 +1,30 @@
 <script setup lang="ts">
-import { copy } from '../content/copy'
+import { ref } from 'vue'
+
+import GithubEmbedModal from '../components/GithubEmbedModal.vue'
+import { copy, locale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
+
+/* 与网页端仓库一致：GitHub 页面经自建加速站换取一次性签名后内嵌打开（只读，15 分钟）。
+   外部链接仍保留 github.com 原地址，加速站不可用时可直接绕行。 */
+const embedOpen = ref(false)
+const embedUrl = ref('')
+const embedName = ref('')
+
+function openEmbed(repo: { name: string; url: string }): void {
+  embedUrl.value = repo.url
+  embedName.value = repo.name
+  embedOpen.value = true
+}
+
+const embedNote = {
+  zh: '经自建加速内嵌打开 · 只读 · 一次性签名 15 分钟',
+  en: 'Opened inline via the self-hosted accelerator · read-only · 15-minute signature',
+}
+
+function noteText(): string {
+  return embedNote[locale.value]
+}
 
 /* 仓库图标统一资源：三个系统仓库复用下载页的平台标志，文档仓库使用提供的文档图标，
    其余为同规格线框图标。全部置于同一尺寸的容器内，避免出现大小与风格不一的图标。 */
@@ -27,12 +51,13 @@ function iconUrl(key: string): string {
     <header class="page-head" v-reveal>
       <h1 class="page-title">{{ copy.github.title }}</h1>
       <p class="page-lede">{{ copy.github.lede }}</p>
+      <p class="repo-embed-note">{{ noteText() }}</p>
     </header>
 
     <!-- 列表形式：每行一个仓库，图标按仓库类型对应 -->
     <ul class="repo-list" :aria-label="copy.github.reposTitle" v-reveal>
       <li v-for="repo in copy.github.repos" :key="repo.url" class="repo-row">
-        <a class="repo-link" :href="repo.url" rel="noopener">
+        <button type="button" class="repo-link" @click="openEmbed(repo)">
           <span class="repo-mark" aria-hidden="true">
             <img class="repo-mark-img" :src="iconUrl(repo.icon)" alt="" width="32" height="32" />
           </span>
@@ -42,8 +67,17 @@ function iconUrl(key: string): string {
             <span class="repo-desc">{{ repo.desc }}</span>
           </span>
           <span class="repo-owner">{{ repo.owner }}</span>
-          <span class="repo-go" aria-hidden="true">↗</span>
-        </a>
+          <span class="repo-embed">{{ '内嵌打开' }}</span>
+          <a
+            class="repo-out"
+            :href="repo.url"
+            target="_blank"
+            rel="noopener"
+            title="在 GitHub 打开原地址"
+            @click.stop
+            >↗</a
+          >
+        </button>
       </li>
     </ul>
 
@@ -65,6 +99,12 @@ function iconUrl(key: string): string {
       </li>
     </ul>
   </section>
+
+  <GithubEmbedModal
+    v-model:open="embedOpen"
+    :github-url="embedUrl"
+    :app-name="embedName"
+  />
 </template>
 
 <style scoped>
@@ -169,17 +209,36 @@ function iconUrl(key: string): string {
   white-space: nowrap;
 }
 
-.repo-go {
+.repo-embed {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-text);
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.repo-out {
   flex: 0 0 auto;
   color: var(--ink-3);
+  padding: 2px 6px;
   transition:
     color var(--dur) linear,
     transform var(--dur) linear;
 }
 
-.repo-row:hover .repo-go {
+.repo-row:hover .repo-out {
   color: var(--accent-text);
   transform: translate(2px, -2px);
+}
+
+.repo-embed-note {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--ink-3);
 }
 
 .jump-row {

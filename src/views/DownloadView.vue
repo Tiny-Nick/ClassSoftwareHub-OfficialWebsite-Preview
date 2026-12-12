@@ -6,12 +6,18 @@ import { detectPlatform, type DevicePlatform } from '../composables/useDeviceDet
 import { copy, dateLocale, locale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import {
-  downloadInstaller,
   resolveDesktopBuilds,
   type DesktopBuild,
   type DesktopBuilds,
   type DesktopChannel,
 } from '../utils/desktopDownloads'
+import {
+  MIRROR_CHANNELS,
+  fetchSelfSignedUrl,
+  orderedChannels,
+  preferredChannelId,
+  rememberChannel,
+} from '../utils/githubMirror'
 
 const DESKTOP_RELEASES = 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases'
 const WIN7_RELEASES = 'https://github.com/c1201y/ClassSoftwareHub-windows7/releases'
@@ -19,6 +25,79 @@ const ANDROID_RELEASES = 'https://github.com/c1201y/ClassSoftwareHub-Android/rel
 const XP_REPO_URL = 'https://github.com/HelloCHLdev/ClassSoftwareHubCrossPlatformEdition'
 const XP_RELEASES = 'https://github.com/Tiny-Nick/ClassSoftwareHub-OfficialWebsite-Preview/releases'
 const REPO_URL = 'https://github.com/c1201y/ClassSoftwareHub'
+/* 主站下载中心（多通道）：入口统一指过去，避免两站维护两套发版清单 */
+const HUB_URL = 'https://classsoftwarehub.cn/#/desktop'
+const OFFICIAL_CHANNEL_ID = 'github'
+
+const channelId = ref(preferredChannelId())
+const channels = computed(() => [
+  ...orderedChannels(channelId.value),
+  { id: OFFICIAL_CHANNEL_ID, name: 'GitHub 官方', prefix: '', self: false },
+])
+function chooseChannel(id: string): void {
+  channelId.value = id
+  if (id !== OFFICIAL_CHANNEL_ID) rememberChannel(id)
+}
+
+function triggerDownload(href: string): void {
+  const a = document.createElement('a')
+  a.href = href
+  a.rel = 'noopener'
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+/* 与主站 DesktopPage 相同的线路选择：自建节点先换签名，失败回退前缀式地址 */
+async function resolveTarget(url: string): Promise<'self' | 'mirror' | 'github'> {
+  const id = channelId.value
+  if (id === OFFICIAL_CHANNEL_ID) {
+    triggerDownload(url)
+    return 'github'
+  }
+  const channel = MIRROR_CHANNELS.find((item) => item.id === id) || MIRROR_CHANNELS[0]
+  if (channel.self) {
+    const signed = await fetchSelfSignedUrl(url)
+    triggerDownload(signed ?? channel.prefix + url)
+    return 'self'
+  }
+  triggerDownload(channel.prefix + url)
+  return 'mirror'
+}
+
+const modules = computed(() => [
+  {
+    title: locale.value === 'en' ? 'File download accelerator' : '文件下载加速',
+    desc:
+      locale.value === 'en'
+        ? 'Signed one-time links, generated automatically per download.'
+        : '自动向本站换取一次性签名直链，失败回退前缀地址。',
+    url: 'https://download.classsoftwarehub.cn/',
+  },
+  {
+    title: locale.value === 'en' ? 'GitHub site accelerator' : 'GitHub 全站加速',
+    desc:
+      locale.value === 'en'
+        ? 'Full-site proxy: pages, repos, API, Git and release assets.'
+        : '全站代理：页面、仓库、API、Git 与 Release 资源。',
+    url: 'https://download.classsoftwarehub.cn:8426/',
+  },
+  {
+    title: locale.value === 'en' ? 'Repository reader (read-only)' : '仓库只读浏览',
+    desc:
+      locale.value === 'en'
+        ? 'Read-only repository area, embeddable inside the GitHub page.'
+        : '只读仓库区，可在 GitHub 页面内嵌打开。',
+    url: 'https://gh.classsoftwarehub.cn/',
+  },
+  {
+    title: locale.value === 'en' ? 'Documentation site' : '文档站',
+    desc:
+      locale.value === 'en' ? 'Install guides and FAQ, on the same acceleration stack.' : '安装说明与常见问题，同样走自建加速。',
+    url: 'https://docs.classsoftwarehub.cn/',
+  },
+])
 
 const builds = ref<DesktopBuilds>({
   stable: null,
@@ -124,8 +203,8 @@ async function startDownload(key: string, target: { url: string }): Promise<void
   busy.value = { ...busy.value, [key]: true }
   setHint(key, '')
   try {
-    const result = await downloadInstaller(target.url)
-    setHint(key, result === 'mirror' ? 'started' : 'fallback')
+    const via = await resolveTarget(target.url)
+    setHint(key, via === 'github' ? 'fallback' : 'started')
   } finally {
     busy.value = { ...busy.value, [key]: false }
   }
@@ -412,6 +491,50 @@ onUnmounted(() => {
         <span class="device-val">{{ deviceLabel }}</span>
       </p>
     </header>
+
+    <!-- 下载入口：主站多通道 + 本站线路选择（自建节点自动签名） -->
+    <section class="hub-band" v-reveal>
+      <a class="hub-main" :href="HUB_URL" target="_blank" rel="noopener">
+        <span class="hub-k">{{ locale === 'en' ? 'Download center · all channels' : '下载中心 · 多通道' }}</span>
+        <span class="hub-t">classsoftwarehub.cn/#/desktop ↗</span>
+        <span class="hub-d">{{
+          locale === 'en'
+            ? 'Stable / Preview / Win7 / Android with AtomGit, public mirrors and the self-hosted accelerator.'
+            : '稳定版 / 预览版 / Win7 / 安卓，含 AtomGit、公益镜像与本站自建加速线路。'
+        }}</span>
+      </a>
+      <div class="hub-side">
+        <b class="chan-head">{{ locale === 'en' ? 'Download route' : '下载线路' }}</b>
+        <div class="chan-row">
+          <button
+            v-for="ch in channels"
+            :key="ch.id"
+            type="button"
+            class="chan-chip"
+            :class="{ active: channelId === ch.id }"
+            @click="chooseChannel(ch.id)"
+          >
+            {{ ch.name }}
+          </button>
+        </div>
+        <p class="chan-note">{{
+          locale === 'en'
+            ? 'Self-hosted node exchanges a one-time signed link; falls back to the prefix URL when signing is unavailable.'
+            : '「本站自建节点」自动换取一次性签名链接；签名不可用时回退前缀式地址。'
+        }}</p>
+      </div>
+    </section>
+
+    <h2 class="mod-head">{{ locale === 'en' ? 'Self-hosted modules' : '自建加速模块' }}</h2>
+    <ul class="mod-grid">
+      <li v-for="m in modules" :key="m.url" class="mod-card">
+        <a :href="m.url" target="_blank" rel="noopener">
+          <b class="mod-title">{{ m.title }}</b>
+          <span class="mod-desc">{{ m.desc }}</span>
+          <span class="mod-url">{{ m.url.replace('https://', '') }} ↗</span>
+        </a>
+      </li>
+    </ul>
 
     <!-- 版本信息取不到时给出原因与出口，不留空白等待 -->
     <div v-if="loadFailed" class="loadfail" role="status" v-reveal>
@@ -1638,6 +1761,169 @@ onUnmounted(() => {
   .ver-pkg-act {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* ---- 下载入口带 / 自建加速模块 ---- */
+.hub-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.hub-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  transition:
+    border-color var(--dur) linear,
+    background-color var(--dur) linear;
+}
+
+.hub-main:hover {
+  border-color: var(--accent-text);
+  background: var(--surface-2);
+}
+
+.hub-k {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-text);
+}
+
+.hub-t {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hub-d {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.hub-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.chan-head {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+}
+
+.chan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chan-chip {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  transition:
+    border-color var(--dur) linear,
+    color var(--dur) linear,
+    background-color var(--dur) linear;
+}
+
+.chan-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.chan-chip.active {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+  background: var(--surface-2);
+}
+
+.chan-note {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--ink-3);
+}
+
+.mod-head {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 40px 0 16px;
+}
+
+.mod-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mod-card a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  transition:
+    border-color var(--dur) linear,
+    background-color var(--dur) linear;
+}
+
+.mod-card a:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.mod-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mod-desc {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.mod-url {
+  margin-top: auto;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 1080px) {
+  .mod-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .hub-band {
+    grid-template-columns: 1fr;
+  }
+  .mod-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>
