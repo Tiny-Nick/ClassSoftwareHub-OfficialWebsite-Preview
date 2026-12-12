@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import GithubEmbedModal from '../components/GithubEmbedModal.vue'
-import { copy, locale } from '../content/copy'
+import { copy } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import { loadReleases, summaryOf, type ReleaseProduct } from '../utils/releases'
 
@@ -81,9 +81,9 @@ onMounted(async () => {
         <a class="btn-ghost" :href="copy.web.lines[0].url" rel="noopener">
           {{ copy.hero.webAction }}<span class="arr" aria-hidden="true">↗</span>
         </a>
-        <a class="btn-ghost" :href="copy.hero.repoUrl" rel="noopener">
+        <button type="button" class="btn-ghost" @click="openRepoEmbed">
           {{ copy.hero.githubAction }}<span class="arr" aria-hidden="true">↗</span>
-        </a>
+        </button>
       </div>
     </div>
     <div class="hero-brand reveal-d3" v-reveal>
@@ -93,18 +93,6 @@ onMounted(async () => {
         width="216"
         height="216"
       />
-      <button
-        type="button"
-        class="gh-orb"
-        :aria-label="locale === 'en' ? 'Open GitHub repository' : '打开 GitHub 仓库'"
-        :title="locale === 'en' ? 'GitHub repository · read-only inline' : 'GitHub 仓库 · 内嵌只读'"
-        @click="openRepoEmbed"
-      >
-        <svg viewBox="0 0 16 16" width="38" height="38" fill="currentColor" aria-hidden="true">
-          <path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.19c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
-        </svg>
-        <span class="gh-orb-tip">{{ locale === 'en' ? 'GitHub' : 'GitHub 仓库' }}</span>
-      </button>
     </div>
   </section>
 
@@ -255,9 +243,9 @@ onMounted(async () => {
       <a class="btn-ghost" :href="copy.web.lines[0].url" rel="noopener">
         {{ copy.cta.web }}<span class="arr" aria-hidden="true">↗</span>
       </a>
-      <a class="btn-ghost" :href="copy.hero.repoUrl" rel="noopener">
+      <button type="button" class="btn-ghost" @click="openRepoEmbed">
         {{ copy.cta.github }}<span class="arr" aria-hidden="true">↗</span>
-      </a>
+      </button>
     </div>
   </section>
 
@@ -327,58 +315,6 @@ onMounted(async () => {
 
 .hero-brand:hover img {
   transform: rotate(-2deg) scale(1.03);
-}
-
-/* 大圆形 GitHub 入口：与站点按钮同一套线性风格 */
-.gh-orb {
-  position: relative;
-  width: 112px;
-  height: 112px;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-radius: 50%;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
-  transition:
-    border-color var(--dur) linear,
-    background-color var(--dur) linear,
-    transform 220ms var(--ease-out),
-    box-shadow 220ms var(--ease-out);
-}
-
-.gh-orb:hover {
-  border-color: var(--accent-text);
-  background: var(--surface-2);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-1);
-}
-
-.gh-orb:active {
-  transform: translateY(0) scale(0.98);
-}
-
-.gh-orb-tip {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-@media (max-width: 860px) {
-  .gh-orb {
-    width: 88px;
-    height: 88px;
-  }
-  .gh-orb svg {
-    width: 30px;
-    height: 30px;
-  }
-  .gh-orb-tip {
-    display: none;
-  }
 }
 
 /* ---- 按钮 ---- */
