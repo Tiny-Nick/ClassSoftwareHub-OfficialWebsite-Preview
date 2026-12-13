@@ -1,0 +1,379 @@
+/* 液态玻璃外观层。材料数值取自 glisse（MIT，https://github.com/0kzh/glisse，
+   src/styles.css）：同一组 --lg-* 变量、同一条 .lg-glass 规则，换成官网的类名 .glass。
+
+   三件事叠出“透亮、可穿透、近似实体”的观感：
+   1) 半透明底色 + backdrop blur/saturate（.glass 的 backdrop-filter）；
+   2) 边缘折射与色散（由 src/glass/lens.ts 生成滤镜，写进 --lg-filter）；
+   3) 边缘高光贴图（src/glass/rim.ts 写进 --lg-rim）与 0.5px 内描边。
+
+   页面底色换成有明暗变化的极光场（下面 body::before），玻璃才有东西可折。
+   纯白底上的玻璃只会是一层白雾，看不出折射。 */
+
+:root {
+  /* glisse 浅色玻璃材料；底子比 glisse 的原值再透一点，官网的底本身就很亮 */
+  --lg-glass: rgb(255 255 255 / 0.45);
+  --lg-glass-lite: rgb(255 255 255 / 0.62);
+  --lg-glass-active: rgb(255 255 255 / 0.68);
+  --lg-edge: rgb(0 0 0 / 0.08);
+  --lg-drop: rgb(0 0 0 / 0.08);
+  --lg-rim-shine: 0.32;
+  --lg-lens-shine: -1.5;
+
+  /* macOS 控件（field）玻璃：更亮、饱和更高，边光走上下的边 */
+  --lg-field-glass: rgb(252 252 252 / 0.5);
+  --lg-field-glass-active: rgb(236 236 240 / 0.8);
+  --lg-field-saturate: 1.95;
+  --lg-field-gain: 1;
+  --lg-field-shine: 0.5;
+  --lg-field-outline: rgb(0 0 0 / 0.06);
+  --lg-field-shade: rgb(0 0 0 / 0.07);
+  --lg-field-inner: rgb(0 0 0 / 0.018);
+
+  /* 极光场：浅色主题用低饱和的蓝、青、藕粉，保持“工程站”的克制 */
+  --aur-1: rgba(116, 164, 255, 0.68);
+  --aur-2: rgba(255, 184, 150, 0.5);
+  --aur-3: rgba(112, 222, 210, 0.5);
+  --aur-4: rgba(190, 158, 255, 0.46);
+  --aur-base: linear-gradient(180deg, #fbfdff 0%, #f2f6fc 42%, #fbfaff 100%);
+}
+
+:root[data-theme='dark'] {
+  --lg-glass: rgb(38 38 42 / 0.56);
+  --lg-glass-lite: rgb(38 38 42 / 0.7);
+  --lg-glass-active: rgb(70 70 70 / 0.62);
+  --lg-edge: rgb(255 255 255 / 0.08);
+  --lg-drop: transparent;
+  --lg-rim-shine: 0.13;
+  --lg-lens-shine: 1;
+
+  --lg-field-glass: rgb(110 110 110 / 0.35);
+  --lg-field-glass-active: rgb(150 150 150 / 0.4);
+  --lg-field-saturate: 1.7;
+  --lg-field-gain: 1.1;
+  --lg-field-shine: 0.27;
+  --lg-field-outline: rgb(0 0 0 / 0.2);
+  --lg-field-shade: rgb(0 0 0 / 0.2);
+  --lg-field-inner: transparent;
+
+  --aur-1: rgba(46, 92, 198, 0.62);
+  --aur-2: rgba(126, 60, 120, 0.5);
+  --aur-3: rgba(28, 104, 124, 0.48);
+  --aur-4: rgba(58, 72, 158, 0.46);
+  --aur-base: linear-gradient(180deg, #080c13 0%, #0b1220 45%, #090c14 100%);
+}
+
+/* ---- 页面底：极光渐变 + 淡网格（只在使用玻璃时铺） ---- */
+
+html[data-glass='on'] body::before {
+  background-image:
+    radial-gradient(44% 34% at 0% -4%, var(--aur-1), transparent 70%),
+    radial-gradient(36% 28% at 100% 0%, var(--aur-2), transparent 68%),
+    radial-gradient(40% 32% at 92% 34%, var(--aur-4), transparent 72%),
+    radial-gradient(46% 36% at 4% 46%, var(--aur-3), transparent 72%),
+    radial-gradient(38% 30% at 62% 62%, var(--aur-1), transparent 74%),
+    radial-gradient(46% 34% at 24% 96%, var(--aur-4), transparent 74%),
+    var(--aur-base);
+  background-size: cover;
+}
+
+html[data-glass='on'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: 0.7;
+}
+
+/* ---- 页头 / 页脚 / 首页关键词：只在玻璃模式下改外形 ---- */
+
+html[data-glass='on'] .site-head {
+  background: transparent;
+  border-bottom-color: transparent;
+  padding-top: 10px;
+}
+
+html[data-glass='on'] .site-head .head-row {
+  border-radius: 22px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+html[data-glass='on'] .site-head.scrolled {
+  box-shadow: none;
+}
+
+html[data-glass='on'] .site-head.scrolled .head-row {
+  box-shadow: 0 10px 30px rgb(20 30 50 / 0.12);
+}
+
+html[data-theme='dark'][data-glass='on'] .site-head.scrolled .head-row {
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+}
+
+html[data-glass='on'] .site-foot {
+  background: transparent;
+  border-top-color: rgb(255 255 255 / 0.45);
+}
+
+html[data-theme='dark'][data-glass='on'] .site-foot {
+  border-top-color: rgb(255 255 255 / 0.08);
+}
+
+/* 关键词改成品牌蓝渐变字，玻璃底上不再压一块白 */
+html[data-glass='on'] .hl {
+  background: linear-gradient(96deg, #2b5b80, #4a7fa6 55%, #6fa3c6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding: 0;
+}
+
+html[data-theme='dark'][data-glass='on'] .hl {
+  background: linear-gradient(96deg, #a9cbe6, #cfe4f5 60%, #eff7ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- 玻璃 ---- */
+
+.glass {
+  position: relative;
+  background-color: var(--lg-glass) !important;
+  background-image: var(--lg-rim, none) !important;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border-color: transparent !important;
+  /* regular：Apple 的常规玻璃；官网底子本身很亮，雾化取 12px，
+     既不糊掉背后的网格（折射要看得见），又足够把文字托稳 */
+  --lg-blur: 12px;
+  --lg-finish: brightness(var(--lg-gain, 1)) saturate(var(--lg-saturate, 1.5));
+  box-shadow:
+    inset 0 0 0 0.5px var(--lg-edge),
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -1px 0 rgb(255 255 255 / 0.14),
+    0 1px 3px var(--lg-drop),
+    0 12px 28px -20px rgb(20 30 50 / 0.5);
+}
+
+/* 只有进入视口、且面积够大的面才真的开背景模糊：
+   离屏卡片不建合成层，小控件（按钮、筛选片）糊一层也看不出来，省掉几十个图层。 */
+.glass[data-glass-lit]:not(.glass-lite) {
+  -webkit-backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-filter, var(--lg-finish));
+  backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-filter, var(--lg-finish));
+}
+
+/* 滚动期间摘掉边缘折射的位移滤镜，只留雾化：
+   位移滤镜要对每一帧的背景重新求值，是整层最贵的一步；静止后立即恢复，
+   截图与静止观感不变，滚动时才换成纯模糊。 */
+html[data-glass-scroll] .glass[data-glass-bent] {
+  -webkit-backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-finish);
+  backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-finish);
+}
+
+.glass-lite {
+  background-color: var(--lg-glass-lite) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 材质自身的“厚度”：顶亮、底暗的一层极淡渐变，玻璃才不是一块纯色板 */
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    168deg,
+    rgb(255 255 255 / 0.18),
+    rgb(255 255 255 / 0.02) 42%,
+    rgb(255 255 255 / 0) 62%,
+    rgb(255 255 255 / 0.06)
+  );
+  opacity: 0.9;
+}
+
+:root[data-theme='dark'] .glass::before {
+  background: linear-gradient(
+    168deg,
+    rgb(255 255 255 / 0.1),
+    rgb(255 255 255 / 0.01) 42%,
+    rgb(255 255 255 / 0) 62%,
+    rgb(255 255 255 / 0.03)
+  );
+}
+
+/* 大一点的玻璃面用更接近 iOS 的连续圆角；小控件仍是胶囊，不动 */
+.glass.repo-row,
+.glass.repo-embed,
+.glass.c-card,
+.glass.feat-card,
+.glass.tool-card,
+.glass.platform,
+.glass.hub-band,
+.glass.explain,
+.glass.others,
+.glass.other,
+.glass.cl-filters,
+.glass.cl-item,
+.glass.cl-detail,
+.glass.loadfail,
+.glass.state,
+.glass.nf,
+.glass.moved,
+.glass.shot-frame {
+  border-radius: 18px !important;
+}
+
+/* 画了边光的玻璃，0.5px 内描边交给贴图（贴图里已经画了），
+   这里只补顶底的倒角光与投影，玻璃才有“一块实体”的厚度 */
+.glass[data-rim] {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -1px 0 rgb(255 255 255 / 0.12),
+    0 1px 3px var(--lg-drop),
+    0 12px 28px -20px rgb(20 30 50 / 0.5);
+}
+
+:root[data-theme='dark'] .glass[data-rim] {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 -1px 0 rgb(255 255 255 / 0.05),
+    0 1px 3px var(--lg-drop),
+    0 14px 30px -18px rgb(0 0 0 / 0.62);
+}
+
+/* regular：雾化得重一些，任何背景上都读得清 */
+.glass[data-role='control'] {
+  --lg-blur: 3px;
+  --lg-glass: var(--lg-field-glass);
+  --lg-saturate: var(--lg-field-saturate);
+  --lg-gain: var(--lg-field-gain);
+  --lg-rim-shine: var(--lg-field-shine);
+  --lg-rim-lit: along;
+}
+
+/* 控件：边光只走上下，左右用 1.5px 的极淡阴影当发丝线，底下再托一层投影 */
+.glass[data-role='control'][data-rim] {
+  box-shadow:
+    inset 0 4px 10px var(--lg-field-inner),
+    0 0 0 0.5px var(--lg-field-outline),
+    1.5px 0 0 -0.5px var(--lg-field-shade),
+    -1.5px 0 0 -0.5px var(--lg-field-shade),
+    0 1px 3px var(--lg-drop);
+}
+
+/* 指针高光：光随指针走，按下时最亮（照 glisse 的 .lg-glass::after） */
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 240px at var(--lg-x, 50%) var(--lg-y, 50%),
+    rgb(255 255 255 / 0.1),
+    rgb(255 255 255 / 0.04) 50%,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 240ms ease-in-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass:hover::after {
+    opacity: 0.9;
+  }
+}
+
+.glass[data-role='control']::after {
+  background: radial-gradient(
+    circle 180px at var(--lg-x, 50%) var(--lg-y, 50%),
+    rgb(255 255 255 / 0.22),
+    rgb(255 255 255 / 0.07) 55%,
+    transparent
+  );
+}
+
+.glass[data-role='control']:active::after {
+  opacity: 1;
+  transition-duration: 0s;
+}
+
+/* 主按钮：带品牌色的玻璃，仍能看见背后的明暗 */
+.glass.btn-solid {
+  --lg-tint: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 86%, transparent) !important;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.28),
+    0 1px 3px var(--lg-drop);
+}
+
+.glass.btn-solid:hover {
+  background-color: color-mix(in srgb, var(--accent-strong) 88%, transparent) !important;
+}
+
+/* 截图框、平台卡这类“内容卡”：底色再透一点，让桌面截图自己透出来 */
+.glass.shot-frame {
+  background-color: rgb(255 255 255 / 0.34) !important;
+}
+
+:root[data-theme='dark'] .glass.shot-frame {
+  background-color: rgb(30 30 34 / 0.42) !important;
+}
+
+/* 超高的面板（更新日志详情）：只留半透明底色，不做背景模糊 */
+.glass[data-glass-flat] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 玻璃卡里再套一层的版本块：不再铺一层白，只留发丝线，读成一节一节的分组 */
+.glass .ver.ver {
+  background-color: transparent;
+  border-color: rgb(255 255 255 / 0.45);
+}
+
+:root[data-theme='dark'] .glass .ver.ver {
+  background-color: transparent;
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+/* 窄屏少糊一点：大面积 16px 模糊在低端集显上会拖滚动 */
+@media (max-width: 640px) {
+  .glass {
+    --lg-blur: 10px;
+  }
+}
+
+/* 系统要求减少透明/提高对比时，玻璃退回实色面，不弯折也不雾化 */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  body::before,
+  body::after {
+    background-image: none;
+  }
+
+  .glass {
+    background-color: var(--paper) !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass::after {
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .glass {
+    outline: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+    outline-offset: -1px;
+  }
+}

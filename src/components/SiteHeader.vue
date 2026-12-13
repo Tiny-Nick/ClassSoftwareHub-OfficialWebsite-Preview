@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { copy, locale, toggleLocale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import { theme, toggleTheme } from '../composables/useTheme'
+import { glassOn, toggleGlass } from '../glass/setting'
+
+/* 玻璃开关的提示文案：跟着当前语言走，不额外占 copy 的键 */
+const glassLabel = computed(() => {
+  if (locale.value === 'zh') return glassOn.value ? '关闭液态玻璃' : '开启液态玻璃'
+  return glassOn.value ? 'Turn off liquid glass' : 'Turn on liquid glass'
+})
 
 /* 滚动反馈：离开页面顶部时为页头加一层轻阴影，与内容区分层 */
 const scrolled = ref(false)
@@ -47,6 +54,28 @@ function onToggleTheme(event: MouseEvent): void {
         >
         <RouterLink :to="{ name: 'changelog' }" class="lnk">{{ copy.nav.changelog }}</RouterLink>
       </nav>
+
+      <button
+        type="button"
+        class="glass-toggle"
+        :class="{ on: glassOn }"
+        :aria-pressed="glassOn"
+        :aria-label="glassLabel"
+        :title="glassLabel"
+        @click="toggleGlass"
+      >
+        <!-- 水滴：实心表示液态玻璃开着，描边表示关掉 -->
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <path
+            d="M12 3.1c3.2 3.7 5.9 6.5 5.9 9.6a5.9 5.9 0 0 1-11.8 0c0-3.1 2.7-5.9 5.9-9.6Z"
+            :fill="glassOn ? 'currentColor' : 'none'"
+            fill-opacity="0.18"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
 
       <button
         type="button"
@@ -189,6 +218,42 @@ function onToggleTheme(event: MouseEvent): void {
   color: var(--ink-2);
 }
 
+/* 液态玻璃开关：和主题按钮同尺寸，开着时用水滴实心 + 品牌色点一下 */
+.glass-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    color var(--dur) linear,
+    border-color var(--dur) linear,
+    background-color var(--dur) linear,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.glass-toggle:active {
+  transform: scale(0.92);
+}
+
+.glass-toggle:hover {
+  color: var(--ink);
+  border-color: var(--accent-text);
+  background: var(--surface-2);
+}
+
+.glass-toggle.on {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
 .theme {
   display: inline-flex;
   align-items: center;
@@ -279,6 +344,14 @@ function onToggleTheme(event: MouseEvent): void {
 
   .theme {
     margin-left: auto;
+  }
+
+  .glass-toggle {
+    margin-left: auto;
+  }
+
+  .glass-toggle + .theme {
+    margin-left: 6px;
   }
 }
 </style>
