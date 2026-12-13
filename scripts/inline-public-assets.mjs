@@ -14,6 +14,7 @@ if (!existsSync(htmlPath)) {
 
 const mime = {
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 }
