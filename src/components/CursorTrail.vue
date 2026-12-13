@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-/* 轻量鼠标拖尾：一串很小的圆点跟随指针渐隐。
-   只在精细指针 + 允许动效时启用；触屏与 reduced-motion 直接关闭。 */
+/* 鼠标拖尾：参考帮助中心页面的光效粒子，每次移动生成 2 颗随机速度的彩色光点，
+   约 1 秒内渐隐；只在精细指针 + 允许动效时启用，触屏与 reduced-motion 关闭。 */
 const canvas = ref<HTMLCanvasElement | null>(null)
+
+interface Particle {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  size: number
+  life: number
+  hue: number
+}
 
 let ctx: CanvasRenderingContext2D | null = null
 let raf = 0
@@ -11,31 +21,34 @@ let dpr = 1
 let width = 0
 let height = 0
 let running = false
-let idleTimer = 0
-let color = '37, 99, 235'
+let baseHue = 212
+let particles: Particle[] = []
 
-interface Dot {
-  x: number
-  y: number
-}
+const MAX_PARTICLES = 700
+const LIFE_DECAY = 0.015
 
-const COUNT = 12
-const dots: Dot[] = []
-
-function readAccent(): string {
+function readHue(): number {
   try {
     const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
     const m = /^#?([0-9a-f]{6})$/i.exec(raw)
     if (m) {
       const n = parseInt(m[1], 16)
-      return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`
-    }
-    if (raw.startsWith('rgb')) {
-      const nums = raw.match(/\d+/g)
-      if (nums && nums.length >= 3) return `${nums[0]}, ${nums[1]}, ${nums[2]}`
+      const r = ((n >> 16) & 255) / 255
+      const g = ((n >> 8) & 255) / 255
+      const b = (n & 255) / 255
+      const max = Math.max(r, g, b)
+      const min = Math.min(r, g, b)
+      if (max === min) return 212
+      const d = max - min
+      let h = 0
+      if (max === r) h = ((g - b) / d) % 6
+      else if (max === g) h = (b - r) / d + 2
+      else h = (r - g) / d + 4
+      h = Math.round(h * 60)
+      return h < 0 ? h + 360 : h
     }
   } catch {}
-  return '37, 99, 235'
+  return 212
 }
 
 function resize(): void {
@@ -54,61 +67,71 @@ function resize(): void {
 
 function onMove(e: PointerEvent): void {
   if (e.pointerType === 'touch') return
-  const head = dots[0]
-  if (!head) {
-    for (let i = 0; i < COUNT; i += 1) dots.push({ x: e.clientX, y: e.clientY })
+  for (let i = 0; i < 2; i += 1) {
+    particles.push({
+      x: e.clientX,
+      y: e.clientY,
+      vx: (Math.random() - 0.5) * 3,
+      vy: (Math.random() - 0.5) * 3,
+      size: Math.random() * 4 + 2,
+      life: 1,
+      hue: baseHue + Math.random() * 45,
+    })
   }
-  dots[0].x = e.clientX
-  dots[0].y = e.clientY
-  color = readAccent()
+  if (particles.length > MAX_PARTICLES) particles = particles.slice(-MAX_PARTICLES)
   if (!running) {
     running = true
     raf = requestAnimationFrame(frame)
   }
-  window.clearTimeout(idleTimer)
-  idleTimer = window.setTimeout(() => { running = false }, 900)
 }
 
 function frame(): void {
-  if (!running) {
-    raf = 0
-    const el = canvas.value
-    if (el && ctx) ctx.clearRect(0, 0, width, height)
-    return
-  }
   if (!ctx) return
   ctx.clearRect(0, 0, width, height)
-  for (let i = 1; i < dots.length; i += 1) {
-    const prev = dots[i - 1]
-    const cur = dots[i]
-    cur.x += (prev.x - cur.x) * 0.35
-    cur.y += (prev.y - cur.y) * 0.35
-  }
-  for (let i = dots.length - 1; i >= 0; i -= 1) {
-    const p = dots[i]
-    const t = 1 - i / dots.length
-    const radius = 0.9 + t * 2.1
+  const alive: Particle[] = []
+  for (const p of particles) {
+    p.life -= LIFE_DECAY
+    if (p.life <= 0) continue
+    p.x += p.vx
+    p.y += p.vy
     ctx.beginPath()
-    ctx.fillStyle = `rgba(${color}, ${(t * 0.16).toFixed(3)})`
-    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2)
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
+    ctx.fillStyle = `hsla(${p.hue},80%,65%,${p.life.toFixed(3)})`
     ctx.fill()
+    alive.push(p)
+  }
+  particles = alive
+  if (!particles.length) {
+    running = false
+    ctx.clearRect(0, 0, width, height)
+    raf = 0
+    return
   }
   raf = requestAnimationFrame(frame)
+}
+
+function onVisibility(): void {
+  if (document.hidden) {
+    particles = []
+  }
 }
 
 function start(): void {
   if (window.matchMedia?.('(pointer: coarse)').matches) return
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  baseHue = readHue()
   resize()
   window.addEventListener('pointermove', onMove, { passive: true })
   window.addEventListener('resize', resize)
+  document.addEventListener('visibilitychange', onVisibility)
 }
 
 function stop(): void {
   window.removeEventListener('pointermove', onMove)
   window.removeEventListener('resize', resize)
-  window.clearTimeout(idleTimer)
+  document.removeEventListener('visibilitychange', onVisibility)
   running = false
+  particles = []
   cancelAnimationFrame(raf)
 }
 
@@ -124,12 +147,7 @@ onBeforeUnmount(stop)
 .cursor-trail {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 9999;
   pointer-events: none;
-  mix-blend-mode: multiply;
-}
-
-:global([data-theme='dark']) .cursor-trail {
-  mix-blend-mode: screen;
 }
 </style>
