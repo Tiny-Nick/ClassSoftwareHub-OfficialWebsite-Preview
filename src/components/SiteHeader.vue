@@ -13,15 +13,25 @@ const glassLabel = computed(() => {
   return glassOn.value ? 'Turn off liquid glass' : 'Turn on liquid glass'
 })
 
-/* 滚动反馈：离开页面顶部时为页头加一层轻阴影，与内容区分层 */
+/* 滚动反馈：离开页面顶部时为页头加一层轻阴影，与内容区分层。
+   一帧最多更新一次，避免滚动时每像素触发一次组件重渲染。 */
 const scrolled = ref(false)
+let scrollFrame = 0
 
 function onScroll() {
-  scrolled.value = window.scrollY > 8
+  if (scrollFrame) return
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0
+    const next = window.scrollY > 8
+    if (next !== scrolled.value) scrolled.value = next
+  })
 }
 
 onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
-onUnmounted(() => window.removeEventListener('scroll', onScroll))
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
+  if (scrollFrame) cancelAnimationFrame(scrollFrame)
+})
 
 /* 圆从按钮中心扩散，视线落点就是过渡起点 */
 function onToggleTheme(event: MouseEvent): void {
@@ -320,30 +330,50 @@ function onToggleTheme(event: MouseEvent): void {
 @media (max-width: 720px) {
   .head-row {
     flex-wrap: wrap;
-    gap: 8px 18px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    gap: 4px 14px;
+    padding-top: 8px;
+    padding-bottom: 4px;
   }
 
   .mark-sub {
     display: none;
   }
 
+  .mark-ico {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+  }
+
+  .mark-name {
+    font-size: 15px;
+  }
+
   .nav {
     order: 3;
-    width: 100%;
-    margin-left: -10px;
+    width: calc(100% + 12px);
+    margin-left: -6px;
     gap: 0;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
   }
 
   .lnk {
-    padding: 6px 10px;
-    font-size: 13px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    flex: 0 0 auto;
   }
 
+  .glass-toggle,
   .theme {
-    margin-left: auto;
+    width: 32px;
+    height: 32px;
   }
 
   .glass-toggle {
@@ -351,7 +381,24 @@ function onToggleTheme(event: MouseEvent): void {
   }
 
   .glass-toggle + .theme {
-    margin-left: 6px;
+    margin-left: 2px;
+  }
+
+  .lang {
+    margin-left: 2px;
+    padding: 6px 8px;
+  }
+
+  /* 滚下去以后页头收紧一层，把画面还给内容 */
+  .scrolled .head-row {
+    padding-top: 6px;
+    padding-bottom: 2px;
+    gap: 2px 12px;
+  }
+
+  .scrolled .lnk {
+    padding-top: 5px;
+    padding-bottom: 5px;
   }
 }
 </style>

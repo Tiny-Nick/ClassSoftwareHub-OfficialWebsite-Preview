@@ -159,6 +159,9 @@ function attach(el: HTMLElement): void {
     }
     el.setAttribute('data-glass-lit', '')
     if (!refractsBackdrop() || reduceTransparency.matches) return
+    // 手机会把每块玻璃的位移贴图都交给软件光栅化，边缘折射收益小、开销大；
+    // 窄屏只保留雾化、边光与指针高光，观感基本一致。
+    if (window.innerWidth <= 720) return
     // 边缘折射要生成并实时求值 SVG 位移贴图，是整层里最贵的一步；
     // 只给真正看得见倒角的大面（平台卡、截图框、功能卡）做，窄条与列表项只留模糊。
     if (!box.width || !box.height || area < 60_000 || area > VAST) return

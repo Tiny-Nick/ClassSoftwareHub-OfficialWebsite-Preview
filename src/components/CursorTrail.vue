@@ -24,8 +24,8 @@ let running = false
 let baseHue = 212
 let particles: Particle[] = []
 
-const MAX_PARTICLES = 700
-const LIFE_DECAY = 0.015
+const MAX_PARTICLES = 320
+const LIFE_DECAY = 0.02
 
 function readHue(): number {
   try {
@@ -67,18 +67,18 @@ function resize(): void {
 
 function onMove(e: PointerEvent): void {
   if (e.pointerType === 'touch') return
-  for (let i = 0; i < 2; i += 1) {
+  // 轻量拖尾：每次移动只放一颗小光点，快速滑动时才有连续感。
+  if (particles.length < MAX_PARTICLES) {
     particles.push({
       x: e.clientX,
       y: e.clientY,
-      vx: (Math.random() - 0.5) * 3,
-      vy: (Math.random() - 0.5) * 3,
-      size: Math.random() * 4 + 2,
-      life: 1,
-      hue: baseHue + Math.random() * 45,
+      vx: (Math.random() - 0.5) * 2.2,
+      vy: (Math.random() - 0.5) * 2.2,
+      size: Math.random() * 2.2 + 1.2,
+      life: 0.9,
+      hue: baseHue + Math.random() * 40,
     })
   }
-  if (particles.length > MAX_PARTICLES) particles = particles.slice(-MAX_PARTICLES)
   if (!running) {
     running = true
     raf = requestAnimationFrame(frame)

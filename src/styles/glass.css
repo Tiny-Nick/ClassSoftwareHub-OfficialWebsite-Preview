@@ -348,7 +348,16 @@ html[data-glass-scroll] .glass[data-glass-bent] {
 /* 窄屏少糊一点：大面积 16px 模糊在低端集显上会拖滚动 */
 @media (max-width: 640px) {
   .glass {
-    --lg-blur: 10px;
+    --lg-blur: 9px;
+  }
+}
+
+/* 手机滚动中只保留薄薄一层雾化：背景色、边光和高光都在，观感连续；
+   停下后恢复原模糊。避免每帧对整屏做 9px 背景卷积。 */
+@media (max-width: 720px) {
+  html[data-glass-scroll] .glass[data-glass-lit] {
+    -webkit-backdrop-filter: blur(5px) var(--lg-finish);
+    backdrop-filter: blur(5px) var(--lg-finish);
   }
 }
 

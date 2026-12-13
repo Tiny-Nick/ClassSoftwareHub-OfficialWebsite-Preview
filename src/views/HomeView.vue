@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import GithubEmbedModal from '../components/GithubEmbedModal.vue'
@@ -29,6 +29,11 @@ interface RecentEntry {
 const recent = ref<RecentEntry[]>([])
 const recentState = ref<'loading' | 'ready' | 'error'>('loading')
 
+/* 工具跑马灯只在可见时滚动：离屏暂停后不再持续合成一条超宽图层。 */
+const toolsEl = ref<HTMLElement | null>(null)
+const toolsPaused = ref(true)
+let toolsView: IntersectionObserver | null = null
+
 /* 主页大圆形 GitHub 入口：与 GitHub 页一致，经自建加速内嵌打开（只读） */
 const repoEmbedOpen = ref(false)
 const repoEmbedUrl = ref('')
@@ -47,6 +52,17 @@ const productName = (product: ReleaseProduct) =>
       : copy.changelog.productSite
 
 onMounted(async () => {
+  if (toolsEl.value && 'IntersectionObserver' in window) {
+    toolsView = new IntersectionObserver(
+      (entries) => {
+        toolsPaused.value = !entries.some((entry) => entry.isIntersecting)
+      },
+      { rootMargin: '120px 0px' },
+    )
+    toolsView.observe(toolsEl.value)
+  } else {
+    toolsPaused.value = false
+  }
   try {
     recent.value = (await loadReleases()).slice(0, 3).map((rel) => {
       const summary = summaryOf(rel.body)
@@ -63,6 +79,11 @@ onMounted(async () => {
   } catch {
     recentState.value = 'error'
   }
+})
+
+onUnmounted(() => {
+  toolsView?.disconnect()
+  toolsView = null
 })
 </script>
 
@@ -106,19 +127,21 @@ onMounted(async () => {
         width="1920"
         height="1020"
         loading="eager"
+        fetchpriority="high"
+        decoding="async"
       />
     </div>
     <figcaption class="shot-cap micro">{{ copy.hero.shotCaption }}</figcaption>
   </figure>
 
   <!-- 内置工具（LED 屏式自动滚动） -->
-  <section class="tools" v-reveal>
+  <section ref="toolsEl" class="tools" v-reveal>
     <div class="sec-head">
       <h2 class="sec-title">{{ copy.tools.title }}</h2>
       <p class="sec-note">{{ copy.tools.note }}</p>
     </div>
     <div class="tool-rail-wrap">
-      <ul class="tool-rail">
+      <ul class="tool-rail" :class="{ paused: toolsPaused }">
         <li v-for="tool in copy.tools.items" :key="tool.name" class="tool-card">
           <p class="micro tool-cat">{{ tool.cat }}</p>
           <p class="tool-name">{{ tool.name }}</p>
@@ -167,7 +190,7 @@ onMounted(async () => {
       >
         <figure class="deep-shot">
           <div class="shot-frame">
-            <img :src="publicUrl(item.image)" :alt="item.alt" loading="lazy" />
+            <img :src="publicUrl(item.image)" :alt="item.alt" loading="lazy" decoding="async" />
           </div>
           <figcaption class="shot-cap micro">{{ item.alt }}</figcaption>
         </figure>
@@ -626,6 +649,7 @@ onMounted(async () => {
 
 .tool-rail-wrap {
   overflow: hidden;
+  contain: layout paint;
   /* 两端渐隐，强调"屏幕"感 */
   -webkit-mask-image: linear-gradient(
     to right,
@@ -654,6 +678,11 @@ onMounted(async () => {
 
 /* 悬停暂停，便于看清内容 */
 .tool-rail-wrap:hover .tool-rail {
+  animation-play-state: paused;
+}
+
+/* 离屏时完全停住动画，滚动回来再继续 */
+.tool-rail.paused {
   animation-play-state: paused;
 }
 
@@ -862,13 +891,73 @@ onMounted(async () => {
     grid-template-columns: 1fr;
   }
 
-  .hl {
-    padding: 0 10px;
-    border-radius: 8px;
+  .hero {
+    padding-top: 34px;
+    gap: 22px;
+  }
+
+  .hero-title {
+    font-size: clamp(36px, 10.4vw, 46px);
+    margin-bottom: 16px;
+  }
+
+  .hero-lede {
+    font-size: 15.5px;
+    line-height: 1.75;
+    margin-bottom: 24px;
+  }
+
+  /* 主按钮独占一行，两个次按钮并排：不再出现第三颗按钮孤零零换行 */
+  .hero-cta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .hero-cta .btn-solid {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  .hero-cta .btn-ghost {
+    justify-content: center;
+    padding: 11px 12px;
+  }
+
+  .hero-brand img {
+    width: 112px;
+    height: 112px;
+    border-radius: 28px;
+  }
+
+  .shot {
+    margin-top: 26px;
+  }
+
+  .features,
+  .deep,
+  .detail,
+  .tools,
+  .recent {
+    margin-top: 54px;
   }
 
   .cta {
+    margin-top: 56px;
     padding: 32px 20px;
+  }
+
+  .sec-title {
+    font-size: 22px;
+  }
+
+  .deep-row {
+    padding: 18px;
+  }
+
+  .hl {
+    padding: 0 10px;
+    border-radius: 8px;
   }
 }
 </style>
