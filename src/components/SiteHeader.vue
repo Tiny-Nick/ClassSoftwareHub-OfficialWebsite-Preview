@@ -13,8 +13,6 @@ const glassLabel = computed(() => {
   return glassOn.value ? 'Turn off liquid glass' : 'Turn on liquid glass'
 })
 
-/* 滚动反馈：离开页面顶部时为页头加一层轻阴影，与内容区分层。
-   一帧最多更新一次，避免滚动时每像素触发一次组件重渲染。 */
 const scrolled = ref(false)
 let scrollFrame = 0
 

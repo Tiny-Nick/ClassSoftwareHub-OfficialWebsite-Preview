@@ -1,5 +1,3 @@
-/* 液态玻璃开关：默认开启，选择写进 localStorage。
-   页面挂载前就把 data-glass 落到 html 上，CSS 才能在第一帧决定要不要极光底。 */
 
 import { ref } from 'vue'
 

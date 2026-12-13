@@ -1,13 +1,3 @@
-/* 液态玻璃外观层。材料数值取自 glisse（MIT，https://github.com/0kzh/glisse，
-   src/styles.css）：同一组 --lg-* 变量、同一条 .lg-glass 规则，换成官网的类名 .glass。
-
-   三件事叠出“透亮、可穿透、近似实体”的观感：
-   1) 半透明底色 + backdrop blur/saturate（.glass 的 backdrop-filter）；
-   2) 边缘折射与色散（由 src/glass/lens.ts 生成滤镜，写进 --lg-filter）；
-   3) 边缘高光贴图（src/glass/rim.ts 写进 --lg-rim）与 0.5px 内描边。
-
-   页面底色换成有明暗变化的极光场（下面 body::before），玻璃才有东西可折。
-   纯白底上的玻璃只会是一层白雾，看不出折射。 */
 
 :root {
   /* glisse 浅色玻璃材料；底子比 glisse 的原值再透一点，官网的底本身就很亮 */
@@ -149,8 +139,6 @@ html[data-theme='dark'][data-glass='on'] .hl {
   background-size: 100% 100%;
   background-repeat: no-repeat;
   border-color: transparent !important;
-  /* regular：Apple 的常规玻璃；官网底子本身很亮，雾化取 12px，
-     既不糊掉背后的网格（折射要看得见），又足够把文字托稳 */
   --lg-blur: 12px;
   --lg-finish: brightness(var(--lg-gain, 1)) saturate(var(--lg-saturate, 1.5));
   box-shadow:
@@ -161,16 +149,11 @@ html[data-theme='dark'][data-glass='on'] .hl {
     0 12px 28px -20px rgb(20 30 50 / 0.5);
 }
 
-/* 只有进入视口、且面积够大的面才真的开背景模糊：
-   离屏卡片不建合成层，小控件（按钮、筛选片）糊一层也看不出来，省掉几十个图层。 */
 .glass[data-glass-lit]:not(.glass-lite) {
   -webkit-backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-filter, var(--lg-finish));
   backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-filter, var(--lg-finish));
 }
 
-/* 滚动期间摘掉边缘折射的位移滤镜，只留雾化：
-   位移滤镜要对每一帧的背景重新求值，是整层最贵的一步；静止后立即恢复，
-   截图与静止观感不变，滚动时才换成纯模糊。 */
 html[data-glass-scroll] .glass[data-glass-bent] {
   -webkit-backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-finish);
   backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-finish);
@@ -231,8 +214,6 @@ html[data-glass-scroll] .glass[data-glass-bent] {
   border-radius: 18px !important;
 }
 
-/* 画了边光的玻璃，0.5px 内描边交给贴图（贴图里已经画了），
-   这里只补顶底的倒角光与投影，玻璃才有“一块实体”的厚度 */
 .glass[data-rim] {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.45),
@@ -352,8 +333,6 @@ html[data-glass-scroll] .glass[data-glass-bent] {
   }
 }
 
-/* 手机滚动中只保留薄薄一层雾化：背景色、边光和高光都在，观感连续；
-   停下后恢复原模糊。避免每帧对整屏做 9px 背景卷积。 */
 @media (max-width: 720px) {
   html[data-glass-scroll] .glass[data-glass-lit] {
     -webkit-backdrop-filter: blur(5px) var(--lg-finish);

@@ -79,8 +79,6 @@ const busy = ref<Record<string, boolean>>({})
 /* 提示只存状态码，切语言时按当前 copy 重新取文案 */
 const hint = ref<Record<string, 'started' | 'fallback' | ''>>({})
 const hintTimers: Record<string, number> = {}
-/* 设备识别只影响排序与标注；未识别时三张平台卡照常并列。
-   detectPlatform 为同步函数，放在 setup 里直接取值，避免首帧先渲染三卡再折叠。 */
 const device = ref<DevicePlatform>(detectPlatform())
 const othersOpen = ref(false)
 const othersShow = ref<HTMLButtonElement | null>(null)
@@ -186,8 +184,6 @@ function downloadPortable(key: string, build: DesktopBuild | null): void {
   void startDownload(key, build.portable)
 }
 
-/* 更新包（无运行时）与完整安装包同属一个版本，使用独立状态键，
-   避免一次下载把两个按钮同时置为忙态。 */
 function slimKey(channel: DesktopChannel): string {
   return `${channel}Slim`
 }

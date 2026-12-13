@@ -1,12 +1,7 @@
-/* 桌面端安装包：版本查询与加速下载。
-   版本经代理接口获取；下载优先取自建节点签名链接，
-   签名不可用时直接用 GitHub 原始链接下载。 */
 
 const DESKTOP_REPO = 'c1201y/ClassSoftwareHub-Desktop'
 const WIN7_REPO = 'c1201y/ClassSoftwareHub-windows7'
 const ANDROID_REPO = 'c1201y/ClassSoftwareHub-Android'
-/* 跨平台实验预览包发布在本站部署仓库的 Releases，作为附件分发，不进 git 历史。
-   该仓库同时也是 Pages 部署源，故不把大文件放进 public/ 目录。 */
 const CROSSPLATFORM_REPO = 'Tiny-Nick/ClassSoftwareHub-OfficialWebsite-Preview'
 
 export type DesktopChannel = 'stable' | 'preview' | 'win7' | 'win7Preview' | 'android' | 'crossplatform'
@@ -58,13 +53,9 @@ interface RawRelease {
   assets?: RawAsset[]
 }
 
-/* GitHub 接口未登录限流 60 次/小时/IP，四个仓库一次刷新消耗 4 次；
-   版本发布频率低，缓存 30 分钟，刷新页面不必重新请求。 */
 const CACHE_KEY = 'csh-site-desktop-builds-v4'
 const CACHE_TTL = 30 * 60 * 1000
 const API_TIMEOUT = 10_000
-/* 单个仓库的整体等待上限：三个入口依次重试最坏要 30 秒，
-   页面不能一直转圈，超时即按未取到处理，先给出重试与手动入口。 */
 const REPO_DEADLINE = 12_000
 
 /* 先走国内可达的代理，再退回 GitHub 原型。 */
@@ -177,8 +168,6 @@ function pickBuild(releases: RawRelease[], channel: DesktopChannel): DesktopBuil
   return null
 }
 
-/* 实验包按 tag 前缀定位，不按 prerelease 泛取，
-   避免部署仓库日后出现其他预发布时误取到无关附件。 */
 function pickCrossplatform(releases: RawRelease[]): DesktopBuild | null {
   for (const release of releases) {
     if (release.draft || !/^crossplatform/i.test(release.tag_name)) continue
@@ -259,8 +248,6 @@ export async function resolveDesktopBuilds(options?: { fresh?: boolean }): Promi
     crossplatform: crossplatform ? pickCrossplatform(crossplatform) : null,
   }
   const anyOk = Boolean(desktop || win7 || android || crossplatform)
-  /* 只有四个仓库都返回才写缓存：超时或部分失败时写进去，
-     会把 null 版本钉住 30 分钟，网络恢复后主按钮仍显示“暂未获取版本信息”。 */
   const allOk = Boolean(desktop && win7 && android && crossplatform)
   if (allOk) writeCache(builds)
   if (!anyOk) {

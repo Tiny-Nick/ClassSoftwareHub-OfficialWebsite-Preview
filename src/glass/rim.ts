@@ -1,9 +1,3 @@
-/* 玻璃边缘的高光贴图，移植自 glisse（MIT，src/internal/refraction.ts）。
-   两种光型：
-   - rimMap：iOS 26.1 的 .glassEffect() 边光——一条贴着边缘、1.22px 内衰减完的亮线，
-     左上受光、右下是反射，转角渐隐；同时把 0.5px 的 --lg-edge 边线画在亮线下面。
-   - alongRimMap：macOS 的玻璃控件——光沿上下两条边铺开，7px 内有一层柔光。
-   贴图作为 --lg-rim 背景图铺在玻璃上，玻璃自己的雾化模糊不会把它糊掉。 */
 
 import { edgeOf, shapeOf, type Edge, type Shape } from './lens'
 
@@ -29,7 +23,6 @@ export function rimMap(
   const corner = clamp(radius, 0, Math.min(halfWidth, halfHeight))
   const half = 0.5 / density
   const at: Edge = { distance: 0, x: 0, y: 0 }
-  // 只测边缘一条带，中间直接跳过：整张图只在玻璃第一次出现时画一次。
   const band = 2 * RIM_WIDTH + 2 / density
   for (let row = 0; row < rows; row++) {
     const y = ((row + 0.5) / rows) * height - halfHeight
@@ -123,14 +116,12 @@ const KEPT = 64
 let palette: CanvasRenderingContext2D | null | undefined
 
 function rimPicture(shape: Shape, shine: number, edge: Colour | null, density: number): string | undefined {
-  // 4px 分桶：边光是一条平滑亮线，尺寸差几像素看不出；同宽卡片能共用贴图。
   const width = Math.max(4, Math.round(shape.width / 4) * 4)
   const height = Math.max(4, Math.round(shape.height / 4) * 4)
   const radius = Math.min(shape.radius, Math.min(width, height) / 2)
   const key = [width, height, radius, shape.exponent ?? 2, shine, edge ?? 'along', density].join('|')
   let url = rims.get(key)
   if (url) {
-    // 最近用过的排到队尾，超出上限先丢最久没用的。
     rims.delete(key)
     rims.set(key, url)
     return url
@@ -152,7 +143,6 @@ function rimPicture(shape: Shape, shine: number, edge: Colour | null, density: n
 }
 
 /**
- * 给一块玻璃画边光：读它当前的尺寸、圆角、主题下的 --lg-rim-shine 与 --lg-edge，
  * 写上 --lg-rim，并打 data-rim（有边光时 0.5px 内描边交给贴图，避免压住亮线）。
  */
 export function paintRim(glass: HTMLElement): void {
@@ -160,8 +150,6 @@ export function paintRim(glass: HTMLElement): void {
   const shape = shapeOf(glass, style)
   if (!shape) return
   const area = shape.width * shape.height
-  // 太大的面只做雾化：整张边光图不值得为它画。700k CSS px² 以内仍画边光，
-  // 下载页的平台卡（约 1072×340）也就能保住边缘那条亮线。
   if (area > 700_000) {
     glass.removeAttribute('data-rim')
     glass.style.removeProperty('--lg-rim')

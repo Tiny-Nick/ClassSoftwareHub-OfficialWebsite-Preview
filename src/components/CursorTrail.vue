@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-/* 鼠标拖尾：参考帮助中心页面的光效粒子，每次移动生成 2 颗随机速度的彩色光点，
-   约 1 秒内渐隐；只在精细指针 + 允许动效时启用，触屏与 reduced-motion 关闭。 */
 const canvas = ref<HTMLCanvasElement | null>(null)
 
 interface Particle {
@@ -67,7 +65,6 @@ function resize(): void {
 
 function onMove(e: PointerEvent): void {
   if (e.pointerType === 'touch') return
-  // 轻量拖尾：每次移动只放一颗小光点，快速滑动时才有连续感。
   if (particles.length < MAX_PARTICLES) {
     particles.push({
       x: e.clientX,

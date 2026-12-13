@@ -1,21 +1,15 @@
-/** 全站中文文案。改文字只改这个文件，不要动 key。
-   文案要求：书面语；具体、有实处；不写会变动的数量；不用感叹号；CTA 用动作名。 */
 export const copyZh = {
   app: {
     name: 'ClassSoftwareHub',
     subtitle: '一款电教委的图吧工具箱',
     meta: 'GPL-3.0-only · 2026-10-25',
   },
-  /* 网页版线路：数组首项为线路一（主站），次项为线路二（备用）。
-     全站跳转统一引用此处，避免各处散落旧域名。 */
   web: {
     lines: [
       { label: '线路一', url: 'https://classsoftwarehub.cn', host: 'classsoftwarehub.cn' },
       { label: '线路二', url: 'https://classsoftwarehub.us.ci', host: 'classsoftwarehub.us.ci' },
     ],
   },
-  /* 文档站：站内不再内置正文，全站「文档」入口统一引用此处。
-     url 末尾保留斜杠，供旧链接按相对地址拼接。 */
   docsSite: {
     url: 'https://docs.classsoftwarehub.cn/',
     action: '前往文档站',
@@ -188,8 +182,6 @@ export const copyZh = {
     title: '下载',
     lede: '按平台选择安装包，版本信息自动获取，安装包经加速节点分发。',
     platformLabel: '平台',
-    /* 桌面端底线为 Windows 10 1809，Windows 11 同样适用；
-       标题勿写成 Windows 11，否则 Win10 用户会误判为不支持。 */
     win10Title: 'Windows 10 及以上',
     win10Requirement: '最低版本 Windows 10 1809',
     win10Desc: '原生界面，下载后台接续；自包含发布，无需运行库或管理员权限。',
@@ -253,8 +245,6 @@ export const copyZh = {
     xpFoot: '请解压至独立目录后运行其中的可执行文件',
     published: '发布',
   },
-  /* 下载页交互补充：设备识别、校验值与加载失败兜底。
-     识别结果只决定排序与标注；其余平台折叠后仍可从下方摘要展开，不直接丢弃安装包。 */
   downloadPage: {
     detected: '已识别当前设备',
     deviceWindowsX64: 'Windows（x64）',
@@ -313,8 +303,6 @@ export const copyZh = {
     home: '返回首页',
     download: '前往下载',
   },
-  /* 页面元信息：每个路由各自的标题与描述，由 App.vue 统一写入。
-     canonical 与 og:url 需与 robots.txt、sitemap.xml 中的域名保持一致。 */
   meta: {
     pages: {
       home: {

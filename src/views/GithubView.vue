@@ -5,8 +5,6 @@ import GithubEmbedModal from '../components/GithubEmbedModal.vue'
 import { copy, locale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 
-/* 与网页端仓库一致：GitHub 页面经自建加速站换取一次性签名后内嵌打开（只读，15 分钟）。
-   外部链接仍保留 github.com 原地址，加速站不可用时可直接绕行。 */
 const embedOpen = ref(false)
 const embedUrl = ref('')
 const embedName = ref('')
@@ -26,8 +24,6 @@ function noteText(): string {
   return embedNote[locale.value]
 }
 
-/* 仓库图标统一资源：三个系统仓库复用下载页的平台标志，文档仓库使用提供的文档图标，
-   其余为同规格线框图标。全部置于同一尺寸的容器内，避免出现大小与风格不一的图标。 */
 const ICONS: Record<string, string> = {
   web: '/brand/repo-web.svg',
   desktop: '/brand/platform-windows.svg',

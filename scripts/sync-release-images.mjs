@@ -1,5 +1,3 @@
-/* 把 GitHub Releases 正文里的图片镜像到 public/releases/，并生成 URL → 本地路径映射。
-   由 .github/workflows/sync-release-images.yml 每天运行；图片按内容哈希命名，重复运行不产生改动。 */
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'

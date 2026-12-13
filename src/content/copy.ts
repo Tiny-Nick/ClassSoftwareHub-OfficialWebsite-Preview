@@ -26,7 +26,6 @@ function syncDocumentLang(next: Locale): void {
 export const locale = ref<Locale>(readInitialLocale())
 
 /* 顶层键整体替换：模板读到的 copy.xxx 都经过 reactive 代理，
-   切语言时一次 Object.assign 即可让所有页面重新渲染。
    响应式目标必须是副本，否则 Object.assign 会反向改写 copyZh，
    切回中文时拿到的仍是被替换过的英文对象。 */
 export const copy: typeof copyZh = reactive(

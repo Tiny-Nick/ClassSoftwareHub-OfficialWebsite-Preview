@@ -49,8 +49,6 @@ const filtered = computed(() => {
     return matchesKeyword(rel, kw)
   })
 })
-/* 计数需与列表一致：按当前通道与关键词统计，产品筛选本身不参与，
-   否则切到“预览版本”后仍显示全部条数，数字会和下方列表对不上。 */
 const counts = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   const base = releases.value.filter((rel) => {
@@ -68,9 +66,6 @@ const counts = computed(() => {
 const selected = computed(() => filtered.value.find((r) => r.id === selectedId.value) ?? null)
 const visibleList = computed(() => filtered.value.slice(0, visible.value))
 
-/* 只列出可安装的文件：桌面端取安装包 exe，Win7 兼容版另含便携版 zip；
-   校验文件（.exe.md5 / .exe.sha256）、截图等附件不展示。
-   网页版发布没有可下载的安装内容，不显示附件区。 */
 const selectedAssets = computed(() => {
   const rel = selected.value
   if (!rel) return []
@@ -114,9 +109,6 @@ function avatar(login: string): string {
   return releaseImage(`https://github.com/${login}.png?size=40`)
 }
 
-/* ---- 轻量 Markdown 渲染（GitHub Release 正文）----
-   先整体转义 HTML，再按行解析标题/列表/分隔线/独立图片，
-   行内解析图片、链接、粗体、行内代码。输出只含这里生成的标签。 */
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }

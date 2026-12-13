@@ -1,6 +1,3 @@
-/* 把 dist-single/index.html 引用的 public/ 图片注入为全局映射，并内联 favicon。
-   vite-plugin-singlefile 只处理 JS/CSS，不会动 public/ 下的静态文件；
-   离线双击打开时这些图片不能依赖旁边的 brand/、shots/ 目录。 */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join, extname } from 'node:path'
 

@@ -1,6 +1,3 @@
-/* 设备识别：仅用于下载页把最可能的安装包排到最前并加标注。
-   UA 可伪造，且 Windows ARM64 上的浏览器通常上报 x64，
-   故只在能确定时给出结论，其余一律按未知处理，页面照常展示全部平台。 */
 export type DevicePlatform = 'win-x64' | 'win-arm64' | 'android' | 'unknown'
 
 export function detectPlatform(): DevicePlatform {

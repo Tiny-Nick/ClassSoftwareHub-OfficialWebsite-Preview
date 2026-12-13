@@ -1,11 +1,3 @@
-/* 液态玻璃的折射核心，移植自 glisse（MIT，https://github.com/0kzh/glisse，
-   src/internal/lens.ts）。只保留官网需要的“背景透镜”部分：
-   按形状算出边缘位移贴图，装进 SVG 滤镜，交给 backdrop-filter 弯折玻璃背后的页面。
-
-   原理与 glisse 一致：玻璃边缘是一条约 depth 宽的斜面，光穿过它时按斯涅尔定律
-   （n = 1.5）弯折，越靠边弯得越多；贴图用灰度记录每个像素“往哪个方向拉、拉多少”，
-   滤镜分 R/G/B 三遍位移，红比蓝多偏 12%（dispersion），于是边缘出现色散。
-   参数沿用 glisse 的 GLASS：depth 0.3、maxDepth 36、strength 2、dispersion 0.6。 */
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -48,8 +40,6 @@ export const GLASS: LensOptions = {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-/* 位移贴图按 8px 分桶、最长边不超过 560px。贴图本身是平滑的灰度场，
-   拉伸几个像素看不出来，但同一尺寸的卡片能共用一张图，首屏建图量降一个数量级。 */
 const MAP_BUCKET = 8
 const MAX_MAP_EDGE = 560
 
@@ -62,9 +52,6 @@ export interface Edge {
   y: number
 }
 
-// 圆角矩形的角是超椭圆 x^e + y^e = r^e（圆角 e = 2，squircle e = 4）。
-// 超椭圆没有精确距离公式，这里用曲线水平面 r - (x^e + y^e)^(1/e) 折算，
-// 除以该处梯度长度，得到边缘附近的距离；再向里平滑到 1，误差在 3% 以内。
 function squarer(x: number, y: number, radius: number, exponent: number, edge: Edge): void {
   const most = Math.max(x, y)
   const across = x / most
@@ -134,8 +121,6 @@ export function depthOf({ width, height }: Shape, options: LensOptions): number 
   return options.maxDepth === undefined ? depth : Math.min(depth, options.maxDepth)
 }
 
-// 斜面的弯折量：一道光线垂直穿过 squircle 表面，经折射率 1.5 的玻璃，
-// 落点比入射点多偏出 tan(入射角 - 折射角) × 玻璃厚度，边缘为 1，向内归 0。
 const BEZEL = (() => {
   const samples = new Float32Array(256)
   let most = 0
@@ -190,7 +175,6 @@ function puller(shape: Shape, options: LensOptions): (x: number, y: number, pull
   }
 }
 
-// 拉满约二十分之一即算完全弯折，边缘最后一像素做平滑。
 const bends = ({ edge, amount }: Pull) => Math.min(1, amount * 20, -edge)
 
 export interface LensMap {
@@ -211,8 +195,6 @@ interface Light {
   edgePower: number
 }
 
-// 只借用 glisse 的灯光常量：官网的玻璃自己画边光（paintsLight），
-// 滤镜里的光强为 0，light 贴图只当作“哪里发生弯折”的蒙版使用。
 const DARK: Light = { angle: 45, glow: 0.4, spread: 0.5, glowPower: 1.5, edge: 0.5, edgeWidth: 2, edgePower: 1.5 }
 
 /** 画一张透镜贴图：灰度记录横向/纵向位移，alpha 记录弯折区域。 */
@@ -336,11 +318,6 @@ interface Graph {
   rays: [SVGElement, SVGElement][]
 }
 
-/**
- * 一张滤镜：每个颜色独立位移（红 1.2×、绿 1.1×、蓝 1×），
- * 再按贴图 alpha 把“弯折过的内容”和“原内容”接回去。
- * 与 glisse 的 graph() 一致，只是去掉了官网用不到的墨色、模糊与替身分支。
- */
 function graph(maps: Encoded): Graph {
   const filter = element('filter', {
     filterUnits: 'userSpaceOnUse',
@@ -466,7 +443,6 @@ interface Fit {
   height: number
 }
 
-// 浏览器认识的 corner-shape 名字，换算成超椭圆指数 k（圆角 1，squircle 2）。
 const SHAPES = new Map([
   ['round', 1],
   ['squircle', 2],
@@ -529,7 +505,6 @@ function fit(glass: HTMLElement, options: LensOptions): Fit | null {
   const shape = shapeOf(glass, style)
   if (!shape) return null
   const { reach, dispersion } = tuning(style, shape, options)
-  // 分桶后的尺寸只用于画贴图；滤镜的裁切区域仍用元素的真实尺寸，贴图会被拉伸到正好覆盖。
   const width = bucket(shape.width)
   const height = bucket(shape.height)
   const radius = clamp(shape.radius, 0, Math.min(width, height) / 2)
@@ -545,9 +520,6 @@ function fit(glass: HTMLElement, options: LensOptions): Fit | null {
 
 let made = 0
 
-/** 同一尺寸、同一弯折参数的玻璃共用一张滤镜；计数归零也不摘，
-    留在页面里等下一次复用——重建一张滤镜要重画贴图、重挂节点，
-    滚动停下时的卡顿主要就来自这里。关闭玻璃时统一清掉（clearLenses）。 */
 const shared = new Map<string, { filter: SVGFilterElement; count: number }>()
 
 /** 关闭玻璃层时清掉所有透镜滤镜。 */
@@ -559,10 +531,6 @@ export function clearLenses(): void {
 /** 只有 Chromium 会把 SVG 滤镜作用到实时的 backdrop 上（glisse 同样的判定）。 */
 export const refractsBackdrop = (): boolean => /Chrom(?:e|ium)\//.test(navigator.userAgent)
 
-/**
- * 给一块玻璃装上“背景透镜”：一张为它尺寸画的位移滤镜，写进 --lg-filter，
- * 由 .glass 的 backdrop-filter 使用。返回卸载函数。
- */
 export function fitBackdropLens(glass: HTMLElement, options: LensOptions = GLASS): (() => void) | null {
   const fitted = fit(glass, options)
   if (!fitted) return null
@@ -602,6 +570,5 @@ export function fitBackdropLens(glass: HTMLElement, options: LensOptions = GLASS
     if (!current) return
     current.count = Math.max(0, current.count - 1)
     // 不删 filter：保留给下一次 fit 复用，避免滚动停下时重建。
-    // 页面关闭玻璃或组件永久移除后由 clearLenses 统一清理。
   }
 }

@@ -1,5 +1,3 @@
-/* GitHub Releases 数据源：优先走日本 VPS 的 GitHub 代理，失败再回退直连 GitHub。
-   首页摘要与更新日志页共用同一次请求。 */
 
 import { publicUrl } from './assets'
 import releaseImages from '../content/release-images.json'

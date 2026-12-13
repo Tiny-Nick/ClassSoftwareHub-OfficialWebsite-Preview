@@ -1,13 +1,6 @@
 /* 把站点里既有的“面”升级成液态玻璃：不新增 DOM，不改组件模板，
-   只按一份选择器清单给元素挂上 .glass，并做三件事：
-   1) 画边光贴图（paintRim）——--lg-rim + data-rim；
-   2) 在 Chromium 上装背景透镜（fitBackdropLens）——真正的边缘折射与色散；
-   3) 跟随指针更新 --lg-x/--lg-y，供 .glass::after 的高光使用。
 
    性能约束（这版重点）：
-   - 贴图与滤镜都做了尺寸分桶与共享（见 lens.ts / rim.ts），首屏不再为每张卡建一套图；
-   - 只有进入视口附近的面才画图、装透镜，滚出视口就释放滤镜，长列表滚动不堆图层；
-   - 指针高光改成一个委托监听 + rAF 节流，不再给每个玻璃挂 pointermove；
    - 关闭开关时整体停掉，DOM 上不残留 .glass、滤镜与贴图。 */
 
 import { clearLenses, fitBackdropLens, GLASS, refractsBackdrop } from './lens'
@@ -87,7 +80,6 @@ function onScroll(): void {
   if (!started) return
   if (!scrolling) {
     scrolling = true
-    // 只在进入滚动时写一次属性，后续 scroll 事件不再触发全页样式重算。
     document.documentElement.setAttribute('data-glass-scroll', '')
   }
   window.clearTimeout(scrollTimer)
@@ -146,11 +138,7 @@ function attach(el: HTMLElement): void {
     el.removeAttribute('data-glass-bent')
     const box = el.getBoundingClientRect()
     const area = box.width * box.height
-    // 比整屏还高的面板（如更新日志详情）不做背景模糊：背后的底本来就是渐变的，
-    // 糊一层只是白烧 GPU；保留半透明底色与边光即可。
     el.toggleAttribute('data-glass-flat', area > 420_000)
-    // 只有指甲盖大的小片（角标、jump chip）才退回实色：它们上面 12px 的模糊本来
-    // 就看不出来，却要各建一个合成层。卡片与按钮一律保留底模糊，外观与旧版一致。
     const lite = area < 6_000
     el.classList.toggle('glass-lite', lite)
     if (lite || !near) {
@@ -159,11 +147,7 @@ function attach(el: HTMLElement): void {
     }
     el.setAttribute('data-glass-lit', '')
     if (!refractsBackdrop() || reduceTransparency.matches) return
-    // 手机会把每块玻璃的位移贴图都交给软件光栅化，边缘折射收益小、开销大；
-    // 窄屏只保留雾化、边光与指针高光，观感基本一致。
     if (window.innerWidth <= 720) return
-    // 边缘折射要生成并实时求值 SVG 位移贴图，是整层里最贵的一步；
-    // 只给真正看得见倒角的大面（平台卡、截图框、功能卡）做，窄条与列表项只留模糊。
     if (!box.width || !box.height || area < 60_000 || area > VAST) return
     // 滚动中只排队，等停下 160ms 再建滤镜，避免边滚边生成贴图。
     if (scrolling) {
@@ -211,7 +195,6 @@ function attach(el: HTMLElement): void {
     },
   })
 
-  // 进入视口附近才画：首屏先出结构，贴图与透镜在空闲时段补上。
   viewport?.observe(el)
   ;(el as HTMLElement & { _glassNear?: () => void; _glassFar?: () => void })._glassNear = () => {
     near = true
@@ -288,14 +271,12 @@ export function startGlass(): void {
   bindViewport()
   sweep()
 
-  // 异步内容（更新日志、构建列表）进来后补挂。
   mutations = new MutationObserver(() => {
     window.clearTimeout(pending)
     pending = window.setTimeout(sweep, 100)
   })
   mutations.observe(document.body, { childList: true, subtree: true })
 
-  // 主题切换：边光颜色、透镜强度都要按新主题重画。
   let repaint = 0
   themeWatch = new MutationObserver(() => {
     window.clearTimeout(repaint)
@@ -303,7 +284,6 @@ export function startGlass(): void {
   })
   themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
-  // 字体换上来后尺寸会变，出图前重新量一次。
   document.fonts?.ready.then(repaintAll).catch(() => {})
   window.addEventListener('resize', onResize)
   window.addEventListener('load', onResize)
@@ -346,7 +326,6 @@ export function stopGlass(): void {
   attached.clear()
   clearLenses()
 
-  // 兜底：清掉可能残留的类与内联变量（例如组件刚被移除、还未走到 detach）。
   document.querySelectorAll<HTMLElement>('.glass').forEach((el) => {
     el.classList.remove('glass')
     el.classList.remove('glass-lite')

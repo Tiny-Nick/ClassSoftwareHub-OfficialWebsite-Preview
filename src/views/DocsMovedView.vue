@@ -4,8 +4,6 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { copy } from '../content/copy'
 
-/* 旧站短名 → 文档站静态路径。文档站由 Markdown 生成：
-   目录页以 /index 结尾，其余页面补 .html；短名与旧完整路径都要兼容。 */
 const DOC_PATHS: Record<string, string> = {
   overview: 'doc/overview',
   web: 'doc/guide/web',

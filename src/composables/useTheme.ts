@@ -1,6 +1,3 @@
-/* 主题：默认跟随系统，用户手动切换后记在本地，之后以本地为准。
-   只改 <html data-theme>，颜色全部由 tokens.css 的变量切换完成，
-   视图层不需要感知当前主题。 */
 
 import { nextTick, ref, watch } from 'vue'
 
@@ -30,8 +27,6 @@ function readStored(): Theme | null {
   return null
 }
 
-/* 首帧值优先取 html 上已由内联脚本写入的 data-theme，
-   避免 Vue 启动后再改一次导致闪白 */
 function initialTheme(): Theme {
   const attr = document.documentElement.dataset.theme
   if (attr === 'light' || attr === 'dark') return attr
@@ -72,9 +67,6 @@ function dropSweep(): void {
   sweepEl = null
 }
 
-/* 新主题已经在遮罩下面生效，等它完成一次重绘再让遮罩淡出，
-   这样淡出动画不会被那一次整页重绘拖住；
-   定时器同时兜底：后台标签页 rAF 会停，节点也必须被清掉 */
 function fadeOutSweep(el: HTMLDivElement): void {
   if (el !== sweepEl) return
   sweepRemoval = window.setTimeout(() => {
@@ -103,9 +95,6 @@ function fadeOutSweep(el: HTMLDivElement): void {
   })
 }
 
-/* 局部圆形扩散：圆内铺的是新主题的底色，盖满之后切换变量没有色差。
-   整个过程只有 transform / opacity，不参与重排重绘，
-   帧率由合成线程保证。 */
 export function setTheme(next: Theme, origin?: { x: number; y: number }): void {
   if (next === theme.value) return
 
@@ -160,8 +149,6 @@ function onSystemChange(): void {
   theme.value = next
 }
 
-/* 系统主题监听常驻，是否生效由 followsSystem 判断，
-   避免反复 add/remove 造成状态错乱 */
 export function initTheme(): void {
   applyTheme(theme.value)
   if (typeof window === 'undefined' || !window.matchMedia) return
@@ -185,9 +172,6 @@ export function toggleTheme(origin?: { x: number; y: number }): void {
   setTheme(next, origin)
 }
 
-/* 回到跟随系统：清掉本地选择，立即对齐当前系统主题。
-   目前界面只有一个切换按钮，没有独立的“跟随系统”入口，
-   这个函数留给后续做成三态开关时直接用。 */
 export function useSystemTheme(): void {
   followsSystem.value = true
   try {
