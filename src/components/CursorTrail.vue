@@ -52,7 +52,8 @@ function readHue(): number {
 function resize(): void {
   const el = canvas.value
   if (!el) return
-  dpr = Math.min(window.devicePixelRatio || 1, 2)
+  /* 光点是模糊圆斑，1.25 倍足够清晰；高分屏整屏 canvas 的填充开销降一半。 */
+  dpr = Math.min(window.devicePixelRatio || 1, 1.25)
   width = window.innerWidth
   height = window.innerHeight
   el.width = Math.round(width * dpr)

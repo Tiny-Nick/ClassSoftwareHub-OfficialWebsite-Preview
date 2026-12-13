@@ -154,6 +154,11 @@ html[data-theme='dark'][data-glass='on'] .hl {
   backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-filter, var(--lg-finish));
 }
 
+html[data-glass-scroll] .glass[data-glass-lit] {
+  -webkit-backdrop-filter: blur(8px) var(--lg-finish);
+  backdrop-filter: blur(8px) var(--lg-finish);
+}
+
 html[data-glass-scroll] .glass[data-glass-bent] {
   -webkit-backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-finish);
   backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-finish);
