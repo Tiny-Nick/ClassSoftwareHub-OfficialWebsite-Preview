@@ -304,6 +304,8 @@ onMounted(() => {
             width="36"
             height="36"
             loading="lazy"
+            referrerpolicy="no-referrer"
+            onerror="this.style.display='none'"
           />
           <div class="rel-head-main">
             <div class="rel-head-line">
