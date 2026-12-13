@@ -20,13 +20,17 @@ if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITH
 
 function imageUrls(body) {
   const out = []
-  for (const m of String(body || '').matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) {
-    const url = m[1].replace(/&amp;/g, '&')
+  const text = String(body || '')
+  const push = (raw) => {
+    const url = raw.replace(/&amp;/g, '&').trim()
     try {
       const host = new URL(url).hostname
-      if (ALLOWED.test(host)) out.push(url)
+      if (ALLOWED.test(host) && !out.includes(url)) out.push(url)
     } catch {}
   }
+  for (const m of text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) push(m[1])
+  /* 发布正文里也有直接写 <img src="..."> 的附件，和 Markdown 图片一并镜像 */
+  for (const m of text.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)) push(m[1])
   return out
 }
 

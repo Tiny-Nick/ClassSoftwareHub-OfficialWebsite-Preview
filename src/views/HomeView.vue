@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import GithubEmbedModal from '../components/GithubEmbedModal.vue'
+const GithubEmbedModal = defineAsyncComponent(() => import('../components/GithubEmbedModal.vue'))
 import { copy } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import { loadReleases, summaryOf, type ReleaseProduct } from '../utils/releases'
@@ -31,6 +31,7 @@ const recentState = ref<'loading' | 'ready' | 'error'>('loading')
 
 /* 工具跑马灯只在可见时滚动：离屏暂停后不再持续合成一条超宽图层。 */
 const toolsEl = ref<HTMLElement | null>(null)
+const coarsePointer = ref(false)
 const toolsPaused = ref(true)
 let toolsView: IntersectionObserver | null = null
 
@@ -52,6 +53,7 @@ const productName = (product: ReleaseProduct) =>
       : copy.changelog.productSite
 
 onMounted(async () => {
+  coarsePointer.value = !!window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 720
   if (toolsEl.value && 'IntersectionObserver' in window) {
     toolsView = new IntersectionObserver(
       (entries) => {
@@ -149,7 +151,7 @@ onUnmounted(() => {
         </li>
         <!-- 第二份用于无缝循环，对读屏隐藏 -->
         <li
-          v-for="tool in copy.tools.items"
+          v-for="tool in coarsePointer ? [] : copy.tools.items"
           :key="'dup-' + tool.name"
           class="tool-card"
           aria-hidden="true"
@@ -280,6 +282,16 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* 首屏以下的大区块延迟渲染，滚动到附近再布局绘制；auto 保留上次尺寸，避免滚动条跳动。 */
+.features,
+.deep,
+.detail,
+.recent,
+.cta {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 700px;
+}
+
 /* ---- Hero ---- */
 
 .hero {

@@ -115,6 +115,18 @@ function esc(s: string): string {
 
 function mdInline(s: string): string {
   return s
+    .replace(/&lt;img\b([\s\S]*?)&gt;/gi, (_m, rawAttrs) => {
+      const attrs = String(rawAttrs).replace(/&quot;/g, '"')
+      const attr = (name: string): string => {
+        const r = new RegExp(`${name}\\s*=\\s*"([^"]*)"`, 'i').exec(attrs)
+        return r ? r[1] : ''
+      }
+      const src = attr('src').replace(/&amp;/g, '&')
+      if (!/^https?:\/\//i.test(src)) return _m
+      const width = attr('width')
+      const height = attr('height')
+      return `<img src="${releaseImage(src)}" alt="${attr('alt')}"${/^\d+$/.test(width) ? ` width="${width}"` : ''}${/^\d+$/.test(height) ? ` height="${height}"` : ''} loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    })
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt, src) =>
       `<img src="${releaseImage(String(src).replace(/&amp;/g, '&'))}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
