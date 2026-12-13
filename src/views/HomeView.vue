@@ -7,14 +7,14 @@ import { copy } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import { loadReleases, summaryOf, type ReleaseProduct } from '../utils/releases'
 
-/* WinUI Iconography（Segoe Fluent Icons / Segoe MDL2 Assets 字形码点） */
-const glyphs: Record<string, string> = {
-  apps: '\uE71D',
-  ai: '\uE99A',
-  download: '\uE896',
-  clean: '\uE90F',
-  class: '\uE787',
-  shield: '\uE72E',
+/* 功能图标用内联 SVG：手机端没有 Segoe Fluent Icons 字体，字形图标会缺字或空白。 */
+const iconSvg: Record<string, string> = {
+  apps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',
+  ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9Z"/><path d="M18.5 3v3.2M17 4.6h3M6 17v2.6M4.9 18.3h2.2"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v10"/><path d="m7.8 10.7 4.2 4.2 4.2-4.2"/><path d="M5 18.5h14"/></svg>',
+  clean: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="5" rx="1.4"/><path d="M6.5 10v7.4A1.6 1.6 0 0 0 8.1 19h7.8a1.6 1.6 0 0 0 1.6-1.6V10"/><path d="M10 13.2v3.2M14 13.2v3.2"/></svg>',
+  class: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="12.5" rx="1.8"/><path d="M7 9h10M7 12.4h6"/><path d="M9.5 20h5"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5.5 6v5.6c0 3.9 2.6 7 6.5 8.4 3.9-1.4 6.5-4.5 6.5-8.4V6Z"/><path d="m9.4 11.8 1.8 1.8 3.4-3.6"/></svg>',
 }
 
 interface RecentEntry {
@@ -169,7 +169,7 @@ onUnmounted(() => {
     </div>
     <ul class="feat-grid">
       <li v-for="item in copy.features.items" :key="item.title" class="feat-card">
-        <span class="wicon feat-ico" aria-hidden="true">{{ glyphs[item.icon] }}</span>
+        <span class="feat-ico" aria-hidden="true" v-html="iconSvg[item.icon] || iconSvg.apps" />
         <h3 class="feat-name">{{ item.title }}</h3>
         <p class="feat-text">{{ item.text }}</p>
       </li>
@@ -519,8 +519,13 @@ onUnmounted(() => {
   border-radius: var(--radius-s);
   background: var(--glow);
   color: var(--accent-text);
-  font-size: 17px;
   margin-bottom: 14px;
+}
+
+.feat-ico :deep(svg) {
+  width: 19px;
+  height: 19px;
+  display: block;
 }
 
 .feat-name {
@@ -700,6 +705,41 @@ onUnmounted(() => {
 
   .tool-rail-wrap {
     overflow-x: auto;
+  }
+}
+
+/* 触屏 / 窄屏改为手动横滑：去掉跑马灯与第二份重复卡片，滑动即可看完全部工具。 */
+@media (hover: none), (max-width: 720px) {
+  .tool-rail-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .tool-rail-wrap::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tool-rail {
+    animation: none;
+    transform: none;
+    padding-right: 16px;
+  }
+
+  .tool-rail.paused {
+    animation: none;
+  }
+
+  .tool-card {
+    width: 172px;
+    scroll-snap-align: start;
+  }
+
+  .tool-card[aria-hidden='true'] {
+    display: none;
   }
 }
 

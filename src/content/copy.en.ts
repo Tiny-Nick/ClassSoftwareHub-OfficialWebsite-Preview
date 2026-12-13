@@ -36,7 +36,7 @@ export const copyEn: typeof copyZh = {
   hero: {
     titlePre: "The class IT admin's ",
     titleHl: 'toolbox',
-    lede: 'Classroom software organized by category, with multiple download sources and background downloads that continue when the window closes. Hub AI recommends software based on your needs, with disk cleanup, function plotting, and other tools built in.',
+    lede: 'Classroom software by category, multi-source downloads with background resume, plus Hub AI, disk cleanup, function plotting, and more.',
     primaryAction: 'Download desktop app',
     webAction: 'Use web app',
     githubAction: 'GitHub',
@@ -56,27 +56,27 @@ export const copyEn: typeof copyZh = {
       {
         icon: 'ai',
         title: 'Hub AI',
-        text: 'Describe what you need and get software recommendations plus step-by-step guidance, without knowing the app name.',
+        text: 'Describe what you need to get recommendations and steps.',
       },
       {
         icon: 'download',
         title: 'Multi-source downloads',
-        text: 'Each app includes a description, system requirements, official site, and multiple download sources. Downloads continue in the background when the window closes.',
+        text: 'Multiple download sources; downloads resume in the background.',
       },
       {
         icon: 'clean',
         title: 'Disk and cache cleanup',
-        text: 'Disk usage is shown as nested rectangular blocks; AppData caches are listed by size and file count, with a clear warning before cleanup.',
+        text: 'Disk usage in blocks; clean caches by size.',
       },
       {
         icon: 'class',
         title: 'Classroom tools',
-        text: 'Function graphs, equation solving, random student picker, class timer, and other tools are built in and available from the sidebar.',
+        text: 'Graphing, equations, picker, timer, and more built in.',
       },
       {
         icon: 'shield',
         title: 'No admin rights',
-        text: 'Self-contained build with no separate runtime installation and no admin rights needed. A compatible build is available for Windows 7 devices.',
+        text: 'Self-contained, no runtime or admin rights needed; a Windows 7 build is available.',
       },
     ],
   },
@@ -87,7 +87,7 @@ export const copyEn: typeof copyZh = {
       {
         kicker: 'Software downloads',
         title: 'Classroom apps by category',
-        text: 'Apps are grouped by classroom, office, system tools, media, and more, with version and size shown on each item. Switch between grid and list views, or search to find an app.',
+        text: 'Grouped by use, with version and size; grid/list views and search.',
         image: '/shots/shot-software.webp',
         alt: 'Software download page · categories and grid (actual screenshot)',
       },
@@ -134,7 +134,7 @@ export const copyEn: typeof copyZh = {
   detail: {
     kicker: 'Quick start',
     title: 'Key entry points on the home page',
-    text: 'The home page brings together release notes, recommended apps, and main features. Software downloads, Hub AI, classroom tools, and system tools are available from the sidebar.',
+    text: 'Release notes, recommended apps, and entries in one place; main modules via the sidebar.',
     points: [
       'Release notes and update entry points in one place',
       'Frequently used tools one click away in the sidebar',
@@ -144,7 +144,7 @@ export const copyEn: typeof copyZh = {
   },
   tools: {
     title: 'Built-in tools',
-    note: 'These tools ship with the desktop app and can be arranged via the sidebar layout. Scroll horizontally to see all.',
+    note: 'These tools ship with the desktop app.',
     items: [
       { name: 'Random picker', cat: 'Classroom', desc: 'Pick a student number at random for roll call' },
       { name: 'Class timer', cat: 'Classroom', desc: 'Countdown and count-up with an alert at zero' },
@@ -185,7 +185,7 @@ export const copyEn: typeof copyZh = {
     platformLabel: 'Platform',
     win10Title: 'Windows 10 and later',
     win10Requirement: 'Minimum Windows 10 1809',
-    win10Desc: 'Native interface; downloads continue when the window closes. Self-contained build with no separate runtime and no admin rights required.',
+    win10Desc: 'Native UI, background downloads; self-contained, no runtime or admin rights.',
     win10Foot: 'Recommended for most classroom PCs',
     win7Title: 'Windows 7',
     win7Requirement: 'Windows 7 SP1 and later',
@@ -429,20 +429,20 @@ export const copyEn: typeof copyZh = {
     ],
   },
   footer: {
-    license: 'The site and clients are open source under GPL-3.0-only.',
+    license: 'Open source under GPL-3.0-only.',
     repository: 'Source repository',
-    notice: "Check that your device and the software's license terms are compatible before downloading.",
+    notice: 'Check license compatibility before downloading.',
     siteNav: 'Site',
     siteNavAria: 'Footer navigation',
-    external: 'Elsewhere',
-    externalAria: 'External links',
+    external: 'Resources',
+    externalAria: 'Resource links',
     desktopInstaller: 'Desktop installer',
     licenseLabel: 'License',
   },
   changelog: {
     eyebrow: 'Release notes',
     title: 'Changelog',
-    lede: 'Changes to the site and clients are recorded here. Stable builds are distributed as installers; previews are available through GitHub Releases.',
+    lede: 'Site and client changes are recorded here; stable builds ship as installers, previews on GitHub Releases.',
     previewEyebrow: 'Release notes',
     previewTitle: 'Recent site and client updates',
     viewAll: 'View all releases',

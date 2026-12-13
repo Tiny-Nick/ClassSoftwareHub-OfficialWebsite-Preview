@@ -40,7 +40,7 @@ export const copyZh = {
   hero: {
     titlePre: '一款电教委的',
     titleHl: '图吧工具箱',
-    lede: '课堂常用软件按分类集中呈现，支持多来源下载与后台接续；Hub AI 依据使用需求给出软件推荐；磁盘清理、函数绘图等工具内置其中。',
+    lede: '课堂常用软件按分类整理，支持多来源下载与后台接续；内置 Hub AI、磁盘清理、函数绘图等工具。',
     primaryAction: '下载桌面版',
     webAction: '使用网页版',
     githubAction: 'GitHub',
@@ -61,27 +61,27 @@ export const copyZh = {
       {
         icon: 'ai',
         title: 'Hub AI',
-        text: '描述使用需求即可获得软件推荐与操作步骤，无需知晓软件名称。',
+        text: '描述需求即可获得软件推荐与操作步骤。',
       },
       {
         icon: 'download',
         title: '多来源下载',
-        text: '每款软件均附应用介绍、系统要求与官方网站，提供多个下载来源；下载任务在后台接续，不随窗口关闭中断。',
+        text: '多个下载来源，任务后台接续。',
       },
       {
         icon: 'clean',
         title: '磁盘与缓存清理',
-        text: '磁盘占用以矩形分块逐层展开，AppData 缓存按体积与文件数列出；清理前有明确警示。',
+        text: '分块呈现磁盘占用，按体积清理缓存。',
       },
       {
         icon: 'class',
         title: '课堂工具',
-        text: '函数图像、方程求解、随机抽号、课堂计时等工具内置，经侧边栏直接调用。',
+        text: '函数图像、方程求解、抽号、计时等工具内置。',
       },
       {
         icon: 'shield',
         title: '免管理员权限',
-        text: '自包含发布，无需另行安装运行库，安装过程不需要管理员权限；Windows 7 设备提供兼容版本。',
+        text: '自包含发布，无需运行库或管理员权限；另提供 Windows 7 兼容版。',
       },
     ],
   },
@@ -92,7 +92,7 @@ export const copyZh = {
       {
         kicker: '软件下载',
         title: '常用软件按分类呈现',
-        text: '软件按教学课堂、办公通讯、系统工具、影音图像等用途分类，条目直接标注版本与体积；支持网格与列表视图切换，并可经搜索定位。',
+        text: '按教学、办公、系统、影音等用途分类，支持网格/列表视图与搜索。',
         image: '/shots/shot-software.webp',
         alt: '软件下载页 · 分类与软件网格（实机截图）',
       },
@@ -139,7 +139,7 @@ export const copyZh = {
   detail: {
     kicker: '快速开始',
     title: '首页集中主要入口',
-    text: '首页提供版本公告、推荐应用与主要功能入口；软件下载、Hub AI、课堂工具、系统工具经侧边栏直接访问。',
+    text: '首页汇总版本公告、推荐应用与功能入口，主要模块经侧边栏直达。',
     points: [
       '版本公告与更新入口集中呈现',
       '常用功能经侧边栏直达',
@@ -149,7 +149,7 @@ export const copyZh = {
   },
   tools: {
     title: '内置工具',
-    note: '以下工具随桌面版提供，可经侧边布局调整；横向滑动查看全部。',
+    note: '以下工具随桌面版提供。',
     items: [
       { name: '随机抽号', cat: '课堂', desc: '随机抽取学号，用于课堂点名' },
       { name: '课堂计时', cat: '课堂', desc: '倒计时与正计时，到时有提示' },
@@ -175,7 +175,7 @@ export const copyZh = {
   changelogBrief: {
     title: '版本记录',
     viewAll: '查看全部记录',
-    loading: '正在从 GitHub 拉取发布记录……',
+    loading: '正在获取发布记录……',
     error: '暂时无法获取发布记录，可在更新日志页重试。',
   },
   cta: {
@@ -186,13 +186,13 @@ export const copyZh = {
   },
   download: {
     title: '下载',
-    lede: '按设备平台选择安装包。版本信息由 GitHub Releases 实时获取，安装包经加速节点分发。',
+    lede: '按平台选择安装包，版本信息自动获取，安装包经加速节点分发。',
     platformLabel: '平台',
     /* 桌面端底线为 Windows 10 1809，Windows 11 同样适用；
        标题勿写成 Windows 11，否则 Win10 用户会误判为不支持。 */
     win10Title: 'Windows 10 及以上',
     win10Requirement: '最低版本 Windows 10 1809',
-    win10Desc: '原生界面，下载任务不随窗口关闭中断；自包含发布，无需另行安装运行库，安装过程不需要管理员权限。',
+    win10Desc: '原生界面，下载后台接续；自包含发布，无需运行库或管理员权限。',
     win10Foot: '推荐大多数教室电脑使用',
     win7Title: 'Windows 7',
     win7Requirement: 'Windows 7 SP1 及以上',
@@ -444,20 +444,20 @@ export const copyZh = {
     ],
   },
   footer: {
-    license: '本站与客户端以 GPL-3.0-only 许可开源。',
+    license: 'GPL-3.0-only 开源。',
     repository: '源码仓库',
-    notice: '下载前请自行确认本机与该软件的许可条款相符。',
+    notice: '下载前请确认本机与软件许可条款相符。',
     siteNav: '站内',
     siteNavAria: '页内导航',
-    external: '出口',
-    externalAria: '出口链接',
+    external: '资源',
+    externalAria: '资源链接',
     desktopInstaller: '桌面版安装包',
     licenseLabel: '许可',
   },
   changelog: {
     eyebrow: '版本记录',
     title: '更新日志',
-    lede: '站点与客户端的改动逐条记录于此。正式版以安装包分发，预览版经 GitHub Releases 提供。',
+    lede: '站点与客户端改动集中记录于此；正式版以安装包分发，预览版在 GitHub Releases 提供。',
     previewEyebrow: '版本记录',
     previewTitle: '站点与客户端近况',
     viewAll: '查看全部记录',

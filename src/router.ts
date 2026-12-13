@@ -1,11 +1,13 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 
-import ChangelogView from './views/ChangelogView.vue'
-import DocsMovedView from './views/DocsMovedView.vue'
-import DownloadView from './views/DownloadView.vue'
-import GithubView from './views/GithubView.vue'
 import HomeView from './views/HomeView.vue'
-import NotFoundView from './views/NotFoundView.vue'
+
+/* 首页同步加载，其余页面按需拉取：首屏 JS 更小，切换页面时才下载对应视图。 */
+const DownloadView = () => import('./views/DownloadView.vue')
+const GithubView = () => import('./views/GithubView.vue')
+const DocsMovedView = () => import('./views/DocsMovedView.vue')
+const ChangelogView = () => import('./views/ChangelogView.vue')
+const NotFoundView = () => import('./views/NotFoundView.vue')
 
 /* meta.pageKey 对应 copy.meta.pages 里的标题与描述，由 App.vue 统一写入 */
 export const router = createRouter({

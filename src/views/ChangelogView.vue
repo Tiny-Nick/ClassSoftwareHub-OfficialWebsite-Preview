@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { copy, dateLocale } from '../content/copy'
-import { lastLoadWasStale, loadReleases, type GhRelease, type ReleaseProduct } from '../utils/releases'
+import { lastLoadWasStale, loadReleases, releaseImage, type GhRelease, type ReleaseProduct } from '../utils/releases'
 
 const RELEASES_PAGE = 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases'
 const PAGE_SIZE = 10
@@ -111,7 +111,7 @@ function productName(product: ReleaseProduct): string {
 }
 
 function avatar(login: string): string {
-  return `https://github.com/${login}.png?size=40`
+  return releaseImage(`https://github.com/${login}.png?size=40`)
 }
 
 /* ---- 轻量 Markdown 渲染（GitHub Release 正文）----
@@ -123,7 +123,8 @@ function esc(s: string): string {
 
 function mdInline(s: string): string {
   return s
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img src="$2" alt="$1" loading="lazy">')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt, src) =>
+      `<img src="${releaseImage(String(src).replace(/&amp;/g, '&'))}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`)
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')

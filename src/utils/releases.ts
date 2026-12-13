@@ -1,4 +1,8 @@
-/* GitHub Releases 数据源：首页摘要与更新日志页共用同一次请求。 */
+/* GitHub Releases 数据源：优先走日本 VPS 的 GitHub 代理，失败再回退直连 GitHub。
+   首页摘要与更新日志页共用同一次请求。 */
+
+import { publicUrl } from './assets'
+import releaseImages from '../content/release-images.json'
 
 export type ReleaseProduct = 'desktop' | 'win7' | 'site'
 
@@ -21,17 +25,36 @@ export interface GhRelease {
   product: ReleaseProduct
 }
 
-const SOURCES: { url: string; product: ReleaseProduct }[] = [
-  { url: 'https://api.github.com/repos/c1201y/ClassSoftwareHub-Desktop/releases', product: 'desktop' },
-  { url: 'https://api.github.com/repos/c1201y/ClassSoftwareHub-windows7/releases', product: 'win7' },
-  { url: 'https://api.github.com/repos/c1201y/ClassSoftwareHub/releases', product: 'site' },
+const VPS_API = 'https://download.classsoftwarehub.cn:8426/gh/api.github.com'
+const DIRECT_API = 'https://api.github.com'
+
+const SOURCES: { path: string; product: ReleaseProduct }[] = [
+  { path: '/repos/c1201y/ClassSoftwareHub-Desktop/releases', product: 'desktop' },
+  { path: '/repos/c1201y/ClassSoftwareHub-windows7/releases', product: 'win7' },
+  { path: '/repos/c1201y/ClassSoftwareHub/releases', product: 'site' },
 ]
+
+/* 发布图片走 csh-api 的缓存代理：GitHub 的 releases/download 直连在部分网络下会失败。 */
+const IMG_PROXY = 'https://api.classsoftwarehub.cn/api/gh-img?u='
+
+export function releaseImage(url: string): string {
+  const local = (releaseImages as Record<string, string>)[url]
+  if (local) return publicUrl(local)
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    if (host === 'github.com' || host.endsWith('.githubusercontent.com')) {
+      return IMG_PROXY + encodeURIComponent(url)
+    }
+  } catch {
+    /* 相对地址或非法 URL 原样返回 */
+  }
+  return url
+}
 
 let pending: Promise<GhRelease[]> | null = null
 
-/* 匿名调用 GitHub API 每小时只有 60 次，三个仓库一次加载要花 3 次；
-   缓存半小时，首页与更新日志共用。 */
-const CACHE_KEY = 'csh-site-releases'
+/* 匿名 GitHub API 每小时只有 60 次，一次加载要花 3 次；缓存半小时，首页与更新日志共用。 */
+const CACHE_KEY = 'csh-site-releases-v2'
 const CACHE_TTL = 30 * 60 * 1000
 
 function readCache(allowStale = false): GhRelease[] | null {
@@ -95,12 +118,32 @@ export function loadReleases(options?: { fresh?: boolean }): Promise<GhRelease[]
   return pending
 }
 
+async function fetchJson(url: string, timeoutMs: number): Promise<Omit<GhRelease, 'product'>[]> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const r = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    return (await r.json()) as Omit<GhRelease, 'product'>[]
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/* 单个仓库：先 VPS（8 秒超时），失败再直连 GitHub。 */
+async function fetchSource(path: string): Promise<Omit<GhRelease, 'product'>[]> {
+  try {
+    return await fetchJson(`${VPS_API}${path}`, 8000)
+  } catch {
+    return fetchJson(`${DIRECT_API}${path}`, 12000)
+  }
+}
+
 async function fetchAll(): Promise<GhRelease[]> {
-  const responses = await Promise.all(
-    SOURCES.map((source) => fetch(source.url, { headers: { Accept: 'application/vnd.github+json' } })),
-  )
-  if (responses.some((r) => !r.ok)) throw new Error('GitHub API 返回异常')
-  const lists = await Promise.all(responses.map((r) => r.json() as Promise<Omit<GhRelease, 'product'>[]>))
+  const lists = await Promise.all(SOURCES.map((source) => fetchSource(source.path)))
   return lists
     .flatMap((list, idx) =>
       list.map((rel) => ({ ...rel, product: SOURCES[idx].product }) as GhRelease),
