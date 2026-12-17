@@ -149,7 +149,9 @@ function iconUrl(key: string): string {
   display: flex;
   align-items: center;
   gap: 16px;
+  width: 100%;
   padding: 14px 20px;
+  text-align: left;
 }
 
 /* 统一徽章容器：白底 1px 边线，所有图标按同一尺寸居中 */

@@ -21,7 +21,8 @@ import { copy } from '../content/copy'
 <style scoped>
 .nf {
   max-width: 640px;
-  padding: 96px 0 0;
+  margin-top: 64px;
+  padding: 40px 36px 36px;
 }
 
 .eyebrow {
@@ -88,7 +89,8 @@ import { copy } from '../content/copy'
 
 @media (max-width: 720px) {
   .nf {
-    padding-top: 56px;
+    margin-top: 44px;
+    padding: 28px 22px 24px;
   }
 }
 </style>
