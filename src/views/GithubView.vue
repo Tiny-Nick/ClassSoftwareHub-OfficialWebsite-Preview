@@ -127,8 +127,15 @@ function iconUrl(key: string): string {
 
 .repo-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-top: 36px;
+}
+
+.repo-row,
+.repo-link,
+.repo-text {
+  min-width: 0;
 }
 
 .repo-row {
@@ -194,6 +201,7 @@ function iconUrl(key: string): string {
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 .repo-owner {
@@ -323,19 +331,65 @@ function iconUrl(key: string): string {
 
   .repo-link {
     flex-wrap: wrap;
-    gap: 10px 14px;
+    gap: 10px 12px;
+    padding: 14px 16px;
   }
 
   .repo-text {
-    flex-basis: calc(100% - 50px);
+    flex: 1 1 calc(100% - 52px);
   }
 
   .repo-owner {
-    margin-left: 50px;
+    margin-left: 0;
+  }
+
+  .repo-out {
+    margin-left: auto;
   }
 
   .c-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .repo-link {
+    gap: 8px 10px;
+    padding: 12px;
+  }
+
+  .repo-mark {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
+  .repo-mark-img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .repo-text {
+    flex-basis: calc(100% - 46px);
+  }
+
+  .repo-name {
+    font-size: 14px;
+  }
+
+  .repo-owner,
+  .repo-embed {
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+
+  .jump-chip {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .sec-sub {
+    margin-top: 48px;
   }
 }
 </style>

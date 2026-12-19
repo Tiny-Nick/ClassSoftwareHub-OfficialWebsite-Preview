@@ -613,6 +613,12 @@ onMounted(() => {
   align-items: start;
 }
 
+.cl-list,
+.cl-detail,
+.cl-item {
+  min-width: 0;
+}
+
 /* ---- 版本列表 ---- */
 
 .cl-list {
@@ -941,7 +947,7 @@ onMounted(() => {
   }
 
   .cl-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .cl-list,
@@ -955,6 +961,64 @@ onMounted(() => {
 
   .rel-body {
     font-size: 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  .cl-filters {
+    padding: 12px;
+  }
+
+  .cl-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .cl-search-label {
+    display: none;
+  }
+
+  .cl-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cl-item {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .cl-item-date {
+    font-size: 11px;
+  }
+
+  .cl-item-tag {
+    font-size: 13px;
+  }
+
+  .cl-list .tag {
+    padding: 1px 7px;
+    font-size: 10px;
+  }
+
+  .cl-detail {
+    padding: 16px 14px;
+  }
+
+  .rel-head {
+    align-items: flex-start;
+  }
+
+  .asset {
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .asset-name {
+    flex-basis: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
   }
 }
 </style>

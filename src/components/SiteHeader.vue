@@ -325,6 +325,22 @@ function onToggleTheme(event: MouseEvent): void {
   background: var(--surface-2);
 }
 
+@media (max-width: 1080px) {
+  .head-row {
+    gap: 18px;
+  }
+
+  .lnk {
+    padding: 6px 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .mark-sub {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   .head-row {
     flex-wrap: wrap;
@@ -363,6 +379,9 @@ function onToggleTheme(event: MouseEvent): void {
   }
 
   .lnk {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
     padding: 7px 9px;
     font-size: 12.5px;
     flex: 0 0 auto;
@@ -381,7 +400,9 @@ function onToggleTheme(event: MouseEvent): void {
   .glass-toggle + .theme {
     margin-left: 2px;
   }
+}
 
+@media (max-width: 720px) {
   .lang {
     margin-left: 2px;
     padding: 6px 8px;
@@ -397,6 +418,52 @@ function onToggleTheme(event: MouseEvent): void {
   .scrolled .lnk {
     padding-top: 5px;
     padding-bottom: 5px;
+  }
+}
+
+@media (max-width: 380px) {
+  .head-row {
+    gap: 4px 8px;
+  }
+
+  .mark {
+    flex: 1 1 auto;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .mark-ico {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+
+  .mark-name {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .glass-toggle,
+  .theme {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+
+  .lang {
+    margin-left: 0;
+    padding: 5px 7px;
+  }
+
+  .nav {
+    width: calc(100% + 8px);
+    margin-left: -4px;
+  }
+
+  .lnk {
+    padding: 7px 8px;
+    font-size: 12px;
   }
 }
 </style>

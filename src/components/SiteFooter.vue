@@ -408,8 +408,21 @@ onBeforeUnmount(() => {
     flex-direction: column;
   }
 
+  .foot-note-copy {
+    flex: 0 0 auto;
+  }
+
   .foot-note-cmd {
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .foot-note .note-command {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-all;
   }
 }
 

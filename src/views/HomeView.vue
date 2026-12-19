@@ -895,6 +895,80 @@ onUnmounted(() => {
 
 /* ---- 响应式 ---- */
 
+@media (min-width: 1440px) {
+  .hero {
+    gap: 56px;
+    padding-top: 80px;
+  }
+
+  .hero-title {
+    font-size: clamp(56px, 4.6vw, 82px);
+    margin-bottom: 24px;
+  }
+
+  .hero-lede {
+    font-size: var(--fs-lead);
+    max-width: 36em;
+    margin-bottom: 34px;
+  }
+
+  .hero-brand img {
+    width: 248px;
+    height: 248px;
+    border-radius: 60px;
+  }
+
+  .feat-grid {
+    gap: 18px;
+  }
+
+  .feat-card {
+    padding: 26px 28px 24px;
+  }
+
+  .deep-row {
+    gap: 44px;
+    padding: 30px;
+  }
+
+  .deep-shot .shot-frame img {
+    max-width: 520px;
+  }
+
+  .detail {
+    gap: 52px;
+  }
+
+  .detail-shot .shot-frame img {
+    max-width: 480px;
+  }
+
+  .features,
+  .deep,
+  .detail,
+  .tools,
+  .recent {
+    margin-top: 88px;
+  }
+
+  .cta {
+    margin-top: 96px;
+    padding: 56px 48px;
+  }
+}
+
+@media (min-width: 1900px) {
+  .hero-brand img {
+    width: 270px;
+    height: 270px;
+    border-radius: 66px;
+  }
+
+  .tool-card {
+    width: 216px;
+  }
+}
+
 @media (max-width: 960px) {
   .hero {
     grid-template-columns: 1fr;
@@ -949,7 +1023,7 @@ onUnmounted(() => {
   }
 
   .hero-title {
-    font-size: clamp(36px, 10.4vw, 46px);
+    font-size: clamp(32px, 10vw, 46px);
     margin-bottom: 16px;
   }
 
@@ -1010,6 +1084,23 @@ onUnmounted(() => {
   .hl {
     padding: 0 10px;
     border-radius: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .hero-cta .btn-ghost {
+    font-size: 13px;
+    padding: 10px 8px;
+    gap: 6px;
+  }
+
+  .feat-card,
+  .deep-row {
+    padding: 16px;
+  }
+
+  .cta {
+    padding: 28px 16px;
   }
 }
 </style>
