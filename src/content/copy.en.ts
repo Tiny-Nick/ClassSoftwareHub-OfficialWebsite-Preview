@@ -179,6 +179,78 @@ export const copyEn: typeof copyZh = {
     web: 'Use web app',
     github: 'GitHub',
   },
+  thanks: {
+    title: 'Acknowledgements',
+    lede: 'Thank you to the following teachers and classmates for their contributions to this site:',
+    close: 'Close',
+    groups: [
+      {
+        title: 'Development team',
+        items: [
+          {
+            name: 'Tiny-Nick',
+            url: 'https://space.bilibili.com/1274920807',
+            desc: 'Built the early website; now focused on Windows desktop development',
+          },
+          {
+            name: '椰汁',
+            url: 'https://github.com/c1201y',
+            desc: 'Website setup and maintenance; also responsible for Windows 7 desktop and Android development',
+          },
+          {
+            name: 'HelloCHLdev',
+            url: 'https://github.com/HelloCHLdev',
+            desc: 'Currently focused on Linux (cross-platform) desktop application development',
+          },
+          {
+            name: '凭舟吟',
+            url: 'https://github.com/pang-zhengyang',
+            desc: 'Website maintainer; provides GitHub download and site-wide acceleration nodes, OSS storage, servers, and the cn domain',
+          },
+          {
+            name: '假装',
+            desc: 'Security testing and vulnerability hunting across releases',
+          },
+          {
+            name: '离职荷包蛋',
+            desc: 'Assists ClassSoftwareHub with development in various areas',
+          },
+        ],
+      },
+      {
+        title: 'Sponsors',
+        items: [
+          {
+            name: '开心的阿罗娜（热心QQ群友）',
+            url: 'https://ifdian.net/a/TinyNickCSHub?tab=home',
+            desc: 'Sponsored desktop development',
+          },
+          {
+            name: '远方有猿',
+            url: 'https://ifdian.net/a/TinyNickCSHub?tab=home',
+            desc: 'Sponsored desktop development and server infrastructure',
+          },
+          {
+            name: 'Xr080606',
+            desc: 'Sponsored desktop development and server infrastructure',
+          },
+          {
+            name: '粥',
+            desc: 'Sponsored desktop development and server infrastructure',
+          },
+          {
+            name: '假装',
+            desc: 'Sponsored desktop development and server infrastructure',
+          },
+          {
+            name: '林竹海寒',
+            url: 'https://space.bilibili.com/294687254',
+            desc: 'Designer of the ClassSoftwareHub mascot',
+          },
+        ],
+      },
+    ],
+  },
   download: {
     title: 'Download',
     lede: 'Choose an installer for your platform. Version information is fetched live from GitHub Releases; installers are delivered through acceleration nodes.',

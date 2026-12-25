@@ -178,6 +178,78 @@ export const copyZh = {
     web: '使用网页版',
     github: 'GitHub',
   },
+  thanks: {
+    title: '鸣谢',
+    lede: '感谢以下老师与同学对本站的贡献：',
+    close: '关闭',
+    groups: [
+      {
+        title: '开发团队',
+        items: [
+          {
+            name: 'Tiny-Nick',
+            url: 'https://space.bilibili.com/1274920807',
+            desc: '前期网站制作，现在致力于Windows桌面端开发',
+          },
+          {
+            name: '椰汁',
+            url: 'https://github.com/c1201y',
+            desc: '提供网站搭建和现网站维护更新，同时负责Win7桌面端、安卓端开发',
+          },
+          {
+            name: 'HelloCHLdev',
+            url: 'https://github.com/HelloCHLdev',
+            desc: '现致力于Linux（跨平台）平台桌面端应用的开发',
+          },
+          {
+            name: '凭舟吟',
+            url: 'https://github.com/pang-zhengyang',
+            desc: '网页维护者，并提供GitHub下载与全站加速节点、OSS存储、服务器和cn域名等服务',
+          },
+          {
+            name: '假装',
+            desc: '各版本安全测试与漏洞查找',
+          },
+          {
+            name: '离职荷包蛋',
+            desc: '辅助ClassSoftwareHub不同领域开发',
+          },
+        ],
+      },
+      {
+        title: '赞助人员',
+        items: [
+          {
+            name: '开心的阿罗娜（热心QQ群友）',
+            url: 'https://ifdian.net/a/TinyNickCSHub?tab=home',
+            desc: '赞助桌面端开发',
+          },
+          {
+            name: '远方有猿',
+            url: 'https://ifdian.net/a/TinyNickCSHub?tab=home',
+            desc: '赞助桌面端开发以及服务器建设',
+          },
+          {
+            name: 'Xr080606',
+            desc: '赞助桌面端开发以及服务器建设',
+          },
+          {
+            name: '粥',
+            desc: '赞助桌面端开发以及服务器建设',
+          },
+          {
+            name: '假装',
+            desc: '赞助桌面端开发以及服务器建设',
+          },
+          {
+            name: '林竹海寒',
+            url: 'https://space.bilibili.com/294687254',
+            desc: 'ClassSoftwareHub看板娘设计者',
+          },
+        ],
+      },
+    ],
+  },
   download: {
     title: '下载',
     lede: '按平台选择安装包，版本信息自动获取，安装包经加速节点分发。',
