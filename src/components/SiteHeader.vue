@@ -56,55 +56,57 @@ function onToggleTheme(event: MouseEvent): void {
         <RouterLink :to="{ name: 'changelog' }" class="lnk">{{ copy.nav.changelog }}</RouterLink>
       </nav>
 
-      <button
-        type="button"
-        class="theme"
-        :aria-label="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
-        :title="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
-        @click="onToggleTheme"
-      >
-        <!-- 图标只做视觉提示：深色下显示太阳（点击回到浅色），浅色下显示月亮 -->
-        <svg
-          v-if="theme === 'dark'"
-          class="theme-ico"
-          viewBox="0 0 24 24"
-          width="15"
-          height="15"
-          aria-hidden="true"
+      <div class="head-actions">
+        <button
+          type="button"
+          class="theme"
+          :aria-label="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
+          :title="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
+          @click="onToggleTheme"
         >
-          <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6" />
-          <path
-            d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          />
-        </svg>
-        <svg v-else class="theme-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-          <path
-            d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.7 8.7 0 1 0 10.7 10.7Z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
+          <!-- 图标只做视觉提示：深色下显示太阳（点击回到浅色），浅色下显示月亮 -->
+          <svg
+            v-if="theme === 'dark'"
+            class="theme-ico"
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path
+              d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <svg v-else class="theme-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path
+              d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.7 8.7 0 1 0 10.7 10.7Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
 
-      <button
-        type="button"
-        class="lang"
-        :aria-label="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
-        :title="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
-        @click="toggleLocale"
-      >
-        {{ locale === 'zh' ? 'EN' : '中' }}
-      </button>
+        <button
+          type="button"
+          class="lang"
+          :aria-label="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
+          :title="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
+          @click="toggleLocale"
+        >
+          {{ locale === 'zh' ? 'EN' : '中' }}
+        </button>
 
-      <a class="qq" :href="copy.nav.qqGroupUrl" target="_blank" rel="noopener">
-        {{ copy.nav.qqGroup }}
-      </a>
+        <a class="qq" :href="copy.nav.qqGroupUrl" target="_blank" rel="noopener">
+          {{ copy.nav.qqGroup }}
+        </a>
+      </div>
     </div>
   </header>
 </template>
@@ -201,13 +203,21 @@ function onToggleTheme(event: MouseEvent): void {
   color: var(--ink-2);
 }
 
+/* 右侧操作控件共用同一间距与高度，视觉上成一排 */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 4px;
+  flex: 0 0 auto;
+}
+
 .theme {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
-  margin-left: 4px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
   background: transparent;
@@ -236,8 +246,11 @@ function onToggleTheme(event: MouseEvent): void {
 }
 
 .lang {
-  margin-left: 8px;
-  padding: 5px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 10px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
   background: transparent;
@@ -264,12 +277,13 @@ function onToggleTheme(event: MouseEvent): void {
   background: var(--surface-2);
 }
 
-/* 页头最右侧的 QQ 群入口：与切换按钮同高，紧贴语言按钮之后 */
+/* 页头最右侧的 QQ 群入口：与切换按钮同高同间距 */
 .qq {
   display: inline-flex;
   align-items: center;
-  margin-left: -12px;
-  padding: 6px 10px;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
   background: transparent;
@@ -360,23 +374,30 @@ function onToggleTheme(event: MouseEvent): void {
     flex: 0 0 auto;
   }
 
+  .head-actions {
+    margin-left: auto;
+    gap: 8px;
+  }
+
   .theme {
     width: 32px;
     height: 32px;
-    margin-left: auto;
+  }
+
+  .lang,
+  .qq {
+    height: 32px;
   }
 
   .qq {
-    margin-left: 0;
-    padding: 5px 8px;
+    padding: 0 8px;
     font-size: 12px;
   }
 }
 
 @media (max-width: 820px) {
   .lang {
-    margin-left: 2px;
-    padding: 6px 8px;
+    padding: 0 8px;
   }
 
   /* 滚下去以后页头收紧一层，把画面还给内容 */
@@ -415,19 +436,27 @@ function onToggleTheme(event: MouseEvent): void {
     text-overflow: ellipsis;
   }
 
+  .head-actions {
+    gap: 6px;
+  }
+
   .theme {
     width: 30px;
     height: 30px;
     flex: 0 0 30px;
   }
 
+  .lang,
+  .qq {
+    height: 30px;
+  }
+
   .lang {
-    margin-left: 0;
-    padding: 4px 6px;
+    padding: 0 6px;
   }
 
   .qq {
-    padding: 4px 6px;
+    padding: 0 6px;
     font-size: 11px;
   }
 
@@ -448,7 +477,7 @@ function onToggleTheme(event: MouseEvent): void {
   }
 
   .qq {
-    padding: 4px 5px;
+    padding: 0 5px;
     font-size: 10.5px;
   }
 }
