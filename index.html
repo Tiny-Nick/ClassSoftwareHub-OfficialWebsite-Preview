@@ -37,17 +37,6 @@
         /* localStorage 或 matchMedia 不可用时保留默认浅色 */
       }
     </script>
-    <script>
-      /* 液态玻璃开关：在样式生效前落到 html 上，避免先画极光底再切回白底 */
-      try {
-        document.documentElement.setAttribute(
-          'data-glass',
-          localStorage.getItem('csh-glass') === 'off' ? 'off' : 'on',
-        )
-      } catch (e) {
-        document.documentElement.setAttribute('data-glass', 'on')
-      }
-    </script>
     <!-- canonical 与 og:url 取当前部署地址，与 robots.txt、sitemap.xml 保持一致；
          hash 路由下内页共用一个文档地址，不做逐页 canonical。 -->
     <link rel="canonical" href="https://tiny-nick.github.io/ClassSoftwareHub-OfficialWebsite-Preview/" />
