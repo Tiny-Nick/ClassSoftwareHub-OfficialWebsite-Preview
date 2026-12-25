@@ -17,6 +17,7 @@ function openEmbed(repo: { name: string; url: string }): void {
 
 const embedNote = {
   zh: '经自建加速内嵌打开 · 只读 · 一次性签名 15 分钟',
+  'zh-hant': '經自建加速內嵌打開 · 只讀 · 一次性簽名 15 分鐘',
   en: 'Opened inline via the self-hosted accelerator · read-only · 15-minute signature',
 }
 
@@ -63,13 +64,13 @@ function iconUrl(key: string): string {
             <span class="repo-desc">{{ repo.desc }}</span>
           </span>
           <span class="repo-owner">{{ repo.owner }}</span>
-          <span class="repo-embed">{{ '内嵌打开' }}</span>
+          <span class="repo-embed">{{ copy.github.embedAction }}</span>
           <a
             class="repo-out"
             :href="repo.url"
             target="_blank"
             rel="noopener"
-            title="在 GitHub 打开原地址"
+            :title="copy.github.embedOpenTitle"
             @click.stop
             >↗</a
           >

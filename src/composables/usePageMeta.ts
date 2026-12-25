@@ -25,7 +25,11 @@ function applyPageMeta(pageKey: string): void {
   setMeta('property', 'og:description', page.description)
   setMeta('name', 'twitter:title', page.title)
   setMeta('name', 'twitter:description', page.description)
-  setMeta('property', 'og:locale', locale.value === 'zh' ? 'zh_CN' : 'en_US')
+  setMeta(
+    'property',
+    'og:locale',
+    locale.value === 'zh' ? 'zh_CN' : locale.value === 'zh-hant' ? 'zh_TW' : 'en_US',
+  )
 }
 
 export function usePageMeta(): void {

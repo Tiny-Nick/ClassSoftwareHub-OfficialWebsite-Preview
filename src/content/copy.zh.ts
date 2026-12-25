@@ -28,8 +28,7 @@ export const copyZh = {
     qqGroup: '加入QQ群',
     qqGroupUrl: 'https://qm.qq.com/q/f8TfXrUbyE',
     mainAria: '主导航',
-    switchToEnglish: '切换到英文',
-    switchToChinese: '切换到中文',
+    languageSwitch: '切换语言',
     themeToDark: '切换到深色模式',
     themeToLight: '切换到浅色模式',
   },
@@ -320,6 +319,9 @@ export const copyZh = {
     published: '发布',
   },
   downloadPage: {
+    routeTitle: '下载线路',
+    routeNote: '「本站自建节点」自动换取一次性签名链接；签名不可用时回退前缀式地址。',
+    selfChannel: '本站自建节点',
     detected: '已识别当前设备',
     deviceWindowsX64: 'Windows（x64）',
     deviceWindowsArm: 'Windows（ARM64）',
@@ -413,6 +415,8 @@ export const copyZh = {
   github: {
     title: 'GitHub',
     lede: '项目各端源码、文档、部署文件及前瞻实验仓库分列如下。',
+    embedAction: '内嵌打开',
+    embedOpenTitle: '在 GitHub 打开原地址',
     jumpsTitle: '快速跳转',
     jumps: [
       { label: '桌面版 Releases', url: 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases', icon: 'download' },

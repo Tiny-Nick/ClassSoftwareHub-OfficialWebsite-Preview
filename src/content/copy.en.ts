@@ -30,8 +30,7 @@ export const copyEn: typeof copyZh = {
     qqGroup: 'QQ group',
     qqGroupUrl: 'https://qm.qq.com/q/f8TfXrUbyE',
     mainAria: 'Main navigation',
-    switchToEnglish: 'Switch to English',
-    switchToChinese: 'Switch to Chinese',
+    languageSwitch: 'Switch language',
     themeToDark: 'Switch to dark mode',
     themeToLight: 'Switch to light mode',
   },
@@ -319,6 +318,9 @@ export const copyEn: typeof copyZh = {
     published: 'Published',
   },
   downloadPage: {
+    routeTitle: 'Download route',
+    routeNote: 'The self-hosted node exchanges a one-time signed link; falls back to the prefix URL when signing is unavailable.',
+    selfChannel: 'Self-hosted node',
     detected: 'Detected device',
     deviceWindowsX64: 'Windows (x64)',
     deviceWindowsArm: 'Windows (ARM64)',
@@ -410,6 +412,8 @@ export const copyEn: typeof copyZh = {
   github: {
     title: 'GitHub',
     lede: 'Source code, documentation, deployment files, and experimental repositories are listed below.',
+    embedAction: 'Open inline',
+    embedOpenTitle: 'Open the original page on GitHub',
     jumpsTitle: 'Quick links',
     jumps: [
       { label: 'Desktop releases', url: 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases', icon: 'download' },

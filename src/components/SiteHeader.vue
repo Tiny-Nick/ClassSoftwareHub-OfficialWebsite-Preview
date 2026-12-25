@@ -1,13 +1,41 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { copy, locale, toggleLocale } from '../content/copy'
+import { copy, locale, setLocale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import { theme, toggleTheme } from '../composables/useTheme'
 
 const scrolled = ref(false)
+const langOpen = ref(false)
+const langWrap = ref<HTMLElement | null>(null)
+const langBtn = ref<HTMLButtonElement | null>(null)
+const langOptions = [
+  { value: 'zh', label: '简体中文', short: '简' },
+  { value: 'zh-hant', label: '繁體中文', short: '繁' },
+  { value: 'en', label: 'English', short: 'EN' },
+] as const
+const currentLang = computed(
+  () => langOptions.find((item) => item.value === locale.value) ?? langOptions[0],
+)
 let scrollFrame = 0
+
+function chooseLocale(next: (typeof langOptions)[number]['value']): void {
+  setLocale(next)
+  langOpen.value = false
+}
+
+function onDocPointerDown(event: PointerEvent): void {
+  if (!langOpen.value) return
+  if (langWrap.value && !langWrap.value.contains(event.target as Node)) langOpen.value = false
+}
+
+function onDocKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && langOpen.value) {
+    langOpen.value = false
+    langBtn.value?.focus()
+  }
+}
 
 function onScroll() {
   if (scrollFrame) return
@@ -18,9 +46,15 @@ function onScroll() {
   })
 }
 
-onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  document.addEventListener('pointerdown', onDocPointerDown)
+  document.addEventListener('keydown', onDocKeydown)
+})
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
+  document.removeEventListener('pointerdown', onDocPointerDown)
+  document.removeEventListener('keydown', onDocKeydown)
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
 })
 
@@ -93,15 +127,46 @@ function onToggleTheme(event: MouseEvent): void {
           </svg>
         </button>
 
-        <button
-          type="button"
-          class="lang"
-          :aria-label="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
-          :title="locale === 'zh' ? copy.nav.switchToEnglish : copy.nav.switchToChinese"
-          @click="toggleLocale"
-        >
-          {{ locale === 'zh' ? 'EN' : '中' }}
-        </button>
+        <div ref="langWrap" class="lang-wrap">
+          <button
+            ref="langBtn"
+            type="button"
+            class="lang"
+            :aria-label="copy.nav.languageSwitch"
+            :title="copy.nav.languageSwitch"
+            aria-haspopup="menu"
+            :aria-expanded="langOpen"
+            @click="langOpen = !langOpen"
+          >
+            <span>{{ currentLang.short }}</span>
+            <svg class="lang-caret" viewBox="0 0 10 6" width="8" height="5" aria-hidden="true">
+              <path
+                d="M1 1l4 4 4-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+
+          <div v-if="langOpen" class="lang-menu" role="menu">
+            <button
+              v-for="item in langOptions"
+              :key="item.value"
+              type="button"
+              class="lang-item"
+              :class="{ on: locale === item.value }"
+              role="menuitemradio"
+              :aria-checked="locale === item.value"
+              @click="chooseLocale(item.value)"
+            >
+              <span>{{ item.label }}</span>
+              <span v-if="locale === item.value" class="lang-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </div>
 
         <a class="qq" :href="copy.nav.qqGroupUrl" target="_blank" rel="noopener">
           {{ copy.nav.qqGroup }}
@@ -249,8 +314,9 @@ function onToggleTheme(event: MouseEvent): void {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   height: 30px;
-  padding: 0 10px;
+  padding: 0 9px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
   background: transparent;
@@ -267,14 +333,86 @@ function onToggleTheme(event: MouseEvent): void {
 }
 
 /* 按压先给一个即时反馈，不必等扩散动画起步 */
-.theme:active {
+.theme:active,
+.lang:active {
   transform: scale(0.92);
 }
 
-.lang:hover {
+.lang:hover,
+.lang[aria-expanded='true'] {
   color: var(--ink);
   border-color: var(--accent-text);
   background: var(--surface-2);
+}
+
+.lang-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.lang-caret {
+  display: block;
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.lang[aria-expanded='true'] .lang-caret {
+  transform: rotate(180deg);
+}
+
+/* 语言下拉：列出可选语言，点选后立即切换 */
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 148px;
+  padding: 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.lang-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--dur) linear,
+    background-color var(--dur) linear;
+}
+
+.lang-item:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.lang-item.on {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--surface-2);
+}
+
+.lang-check {
+  color: var(--accent-text);
+  font-size: 12px;
 }
 
 /* 页头最右侧的 QQ 群入口：与切换按钮同高同间距 */

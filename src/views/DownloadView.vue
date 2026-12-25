@@ -457,7 +457,7 @@ onUnmounted(() => {
     <!-- 下载线路：本站自建节点（自动签名）+ 公益镜像 + GitHub 官方 -->
     <section class="hub-band" v-reveal>
       <div class="hub-side">
-        <b class="chan-head">{{ locale === 'en' ? 'Download route' : '下载线路' }}</b>
+        <b class="chan-head">{{ copy.downloadPage.routeTitle }}</b>
         <div class="chan-row">
           <button
             v-for="ch in channels"
@@ -467,14 +467,10 @@ onUnmounted(() => {
             :class="{ active: channelId === ch.id }"
             @click="chooseChannel(ch.id)"
           >
-            {{ ch.name }}
+            {{ ch.self ? copy.downloadPage.selfChannel : ch.name }}
           </button>
         </div>
-        <p class="chan-note">{{
-          locale === 'en'
-            ? 'Self-hosted node exchanges a one-time signed link; falls back to the prefix URL when signing is unavailable.'
-            : '「本站自建节点」自动换取一次性签名链接；签名不可用时回退前缀式地址。'
-        }}</p>
+        <p class="chan-note">{{ copy.downloadPage.routeNote }}</p>
       </div>
     </section>
 
