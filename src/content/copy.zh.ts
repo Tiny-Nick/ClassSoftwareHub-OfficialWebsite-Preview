@@ -25,6 +25,8 @@ export const copyZh = {
     github: 'GitHub',
     docs: '文档',
     changelog: '更新日志',
+    qqGroup: '加入QQ群',
+    qqGroupUrl: 'https://qm.qq.com/q/f8TfXrUbyE',
     mainAria: '主导航',
     switchToEnglish: '切换到英文',
     switchToChinese: '切换到中文',

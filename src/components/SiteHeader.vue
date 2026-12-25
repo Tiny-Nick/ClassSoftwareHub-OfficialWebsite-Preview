@@ -101,6 +101,10 @@ function onToggleTheme(event: MouseEvent): void {
       >
         {{ locale === 'zh' ? 'EN' : '中' }}
       </button>
+
+      <a class="qq" :href="copy.nav.qqGroupUrl" target="_blank" rel="noopener">
+        {{ copy.nav.qqGroup }}
+      </a>
     </div>
   </header>
 </template>
@@ -260,6 +264,38 @@ function onToggleTheme(event: MouseEvent): void {
   background: var(--surface-2);
 }
 
+/* 页头最右侧的 QQ 群入口：与切换按钮同高，紧贴语言按钮之后 */
+.qq {
+  display: inline-flex;
+  align-items: center;
+  margin-left: -12px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition:
+    color var(--dur) linear,
+    border-color var(--dur) linear,
+    background-color var(--dur) linear,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.qq:hover {
+  color: var(--ink);
+  border-color: var(--accent-text);
+  background: var(--surface-2);
+}
+
+.qq:active {
+  transform: scale(0.92);
+}
+
 @media (max-width: 1080px) {
   .head-row {
     gap: 18px;
@@ -276,10 +312,10 @@ function onToggleTheme(event: MouseEvent): void {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 820px) {
   .head-row {
     flex-wrap: wrap;
-    gap: 4px 14px;
+    gap: 4px 10px;
     padding-top: 8px;
     padding-bottom: 4px;
   }
@@ -296,6 +332,8 @@ function onToggleTheme(event: MouseEvent): void {
 
   .mark-name {
     font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .nav {
@@ -327,9 +365,15 @@ function onToggleTheme(event: MouseEvent): void {
     height: 32px;
     margin-left: auto;
   }
+
+  .qq {
+    margin-left: 0;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 820px) {
   .lang {
     margin-left: 2px;
     padding: 6px 8px;
@@ -350,7 +394,7 @@ function onToggleTheme(event: MouseEvent): void {
 
 @media (max-width: 380px) {
   .head-row {
-    gap: 4px 8px;
+    gap: 4px 6px;
   }
 
   .mark {
@@ -379,7 +423,12 @@ function onToggleTheme(event: MouseEvent): void {
 
   .lang {
     margin-left: 0;
-    padding: 5px 7px;
+    padding: 4px 6px;
+  }
+
+  .qq {
+    padding: 4px 6px;
+    font-size: 11px;
   }
 
   .nav {
@@ -390,6 +439,17 @@ function onToggleTheme(event: MouseEvent): void {
   .lnk {
     padding: 7px 8px;
     font-size: 12px;
+  }
+}
+
+@media (max-width: 340px) {
+  .mark-name {
+    font-size: 13px;
+  }
+
+  .qq {
+    padding: 4px 5px;
+    font-size: 10.5px;
   }
 }
 </style>

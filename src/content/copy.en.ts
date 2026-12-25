@@ -27,6 +27,8 @@ export const copyEn: typeof copyZh = {
     github: 'GitHub',
     docs: 'Docs',
     changelog: 'Changelog',
+    qqGroup: 'QQ group',
+    qqGroupUrl: 'https://qm.qq.com/q/f8TfXrUbyE',
     mainAria: 'Main navigation',
     switchToEnglish: 'Switch to English',
     switchToChinese: 'Switch to Chinese',
