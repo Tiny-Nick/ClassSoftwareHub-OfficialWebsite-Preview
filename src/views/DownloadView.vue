@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import { detectPlatform, type DevicePlatform } from '../composables/useDeviceDetect'
 import { copy, dateLocale, locale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
+import { writeClipboard } from '../utils/clipboard'
 import {
   resolveDesktopBuilds,
   type DesktopBuild,
@@ -17,6 +18,7 @@ import {
   orderedChannels,
   preferredChannelId,
   rememberChannel,
+  triggerDownload,
 } from '../utils/githubMirror'
 
 const DESKTOP_RELEASES = 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases'
@@ -30,40 +32,33 @@ const OFFICIAL_CHANNEL_ID = 'github'
 const channelId = ref(preferredChannelId())
 const channels = computed(() => [
   ...orderedChannels(channelId.value),
-  { id: OFFICIAL_CHANNEL_ID, name: 'GitHub 官方', prefix: '', self: false },
+  { id: OFFICIAL_CHANNEL_ID, name: copy.downloadPage.githubChannel, prefix: '', self: false },
 ])
 function chooseChannel(id: string): void {
   channelId.value = id
   if (id !== OFFICIAL_CHANNEL_ID) rememberChannel(id)
 }
 
-function triggerDownload(href: string): void {
-  const a = document.createElement('a')
-  a.href = href
-  a.rel = 'noopener'
-  a.style.display = 'none'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-}
-
 /* 与主站 DesktopPage 相同的线路选择：自建节点先换签名，失败回退前缀式地址 */
-async function resolveTarget(url: string): Promise<'self' | 'mirror' | 'github'> {
+async function resolveTarget(url: string): Promise<'started' | 'fallback'> {
   const id = channelId.value
   if (id === OFFICIAL_CHANNEL_ID) {
     triggerDownload(url)
-    return 'github'
+    return 'started'
   }
   const channel = MIRROR_CHANNELS.find((item) => item.id === id) || MIRROR_CHANNELS[0]
   if (channel.self) {
     const signed = await fetchSelfSignedUrl(url)
-    triggerDownload(signed ?? channel.prefix + url)
-    return 'self'
+    if (signed) {
+      triggerDownload(signed)
+      return 'started'
+    }
+    triggerDownload(channel.prefix + url)
+    return 'fallback'
   }
   triggerDownload(channel.prefix + url)
-  return 'mirror'
+  return 'started'
 }
-
 
 const builds = ref<DesktopBuilds>({
   stable: null,
@@ -109,32 +104,6 @@ function setHint(key: string, code: 'started' | 'fallback' | ''): void {
   if (code) hintTimers[key] = window.setTimeout(() => setHint(key, ''), 6000)
 }
 
-/* 剪贴板：优先异步接口，非安全上下文（含 file:// 打开）退回选中复制 */
-async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    /* 落到下面的兜底 */
-  }
-  try {
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    area.remove()
-    return ok
-  } catch {
-    return false
-  }
-}
-
 function flashCopy(key: string, state: 'ok' | 'fail'): void {
   copyState.value = { ...copyState.value, [key]: state }
   window.clearTimeout(copyTimers[key])
@@ -167,8 +136,9 @@ async function startDownload(key: string, target: { url: string }): Promise<void
   busy.value = { ...busy.value, [key]: true }
   setHint(key, '')
   try {
-    const via = await resolveTarget(target.url)
-    setHint(key, via === 'github' ? 'fallback' : 'started')
+    setHint(key, await resolveTarget(target.url))
+  } catch {
+    setHint(key, 'fallback')
   } finally {
     busy.value = { ...busy.value, [key]: false }
   }
@@ -427,10 +397,15 @@ function portableOf(item: VersionItem) {
 
 async function loadBuilds(fresh = false): Promise<void> {
   loading.value = true
-  const result = await resolveDesktopBuilds({ fresh })
-  builds.value = result.builds
-  loadFailed.value = result.failed
-  loading.value = false
+  try {
+    const result = await resolveDesktopBuilds({ fresh })
+    builds.value = result.builds
+    loadFailed.value = result.failed
+  } catch {
+    loadFailed.value = true
+  } finally {
+    loading.value = false
+  }
 }
 
 onMounted(async () => {
@@ -465,6 +440,7 @@ onUnmounted(() => {
             type="button"
             class="chan-chip"
             :class="{ active: channelId === ch.id }"
+            :aria-pressed="channelId === ch.id"
             @click="chooseChannel(ch.id)"
           >
             {{ ch.self ? copy.downloadPage.selfChannel : ch.name }}
@@ -473,7 +449,6 @@ onUnmounted(() => {
         <p class="chan-note">{{ copy.downloadPage.routeNote }}</p>
       </div>
     </section>
-
 
     <!-- 版本信息取不到时给出原因与出口，不留空白等待 -->
     <div v-if="loadFailed" class="loadfail" role="status" v-reveal>

@@ -127,9 +127,16 @@ function mdInline(s: string): string {
       const height = attr('height')
       return `<img src="${releaseImage(src)}" alt="${attr('alt')}"${/^\d+$/.test(width) ? ` width="${width}"` : ''}${/^\d+$/.test(height) ? ` height="${height}"` : ''} loading="lazy" decoding="async" referrerpolicy="no-referrer">`
     })
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt, src) =>
-      `<img src="${releaseImage(String(src).replace(/&amp;/g, '&'))}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt, src) => {
+      const raw = String(src).replace(/&amp;/g, '&')
+      if (!/^https?:\/\//i.test(raw)) return String(alt)
+      return `<img src="${releaseImage(raw)}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    })
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label, href) => {
+      /* 只允许安全协议，避免发布正文里的链接注入脚本伪协议 */
+      if (!/^(https?:\/\/|mailto:)/i.test(href)) return label
+      return `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`
+    })
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
 }
@@ -284,7 +291,7 @@ onMounted(() => {
         >
           <span class="cl-item-date">{{ fmtShort(rel.published_at) }}</span>
           <span class="cl-item-tag">{{ rel.tag_name }}</span>
-          <span v-if="i === 0" class="tag tag-latest">Latest</span>
+          <span v-if="i === 0" class="tag tag-latest">{{ copy.changelogPage.latestTag }}</span>
           <span v-if="rel.prerelease" class="tag tag-pre">{{ copy.changelogPage.previewTag }}</span>
           <span class="tag tag-prod">{{ productName(rel.product) }}</span>
         </button>

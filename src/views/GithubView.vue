@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 
 import GithubEmbedModal from '../components/GithubEmbedModal.vue'
-import { copy, locale } from '../content/copy'
+import { copy } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 
 const embedOpen = ref(false)
@@ -13,16 +13,6 @@ function openEmbed(repo: { name: string; url: string }): void {
   embedUrl.value = repo.url
   embedName.value = repo.name
   embedOpen.value = true
-}
-
-const embedNote = {
-  zh: '经自建加速内嵌打开 · 只读 · 一次性签名 15 分钟',
-  'zh-hant': '經自建加速內嵌打開 · 只讀 · 一次性簽名 15 分鐘',
-  en: 'Opened inline via the self-hosted accelerator · read-only · 15-minute signature',
-}
-
-function noteText(): string {
-  return embedNote[locale.value]
 }
 
 const ICONS: Record<string, string> = {
@@ -48,7 +38,7 @@ function iconUrl(key: string): string {
     <header class="page-head" v-reveal>
       <h1 class="page-title">{{ copy.github.title }}</h1>
       <p class="page-lede">{{ copy.github.lede }}</p>
-      <p class="repo-embed-note">{{ noteText() }}</p>
+      <p class="repo-embed-note">{{ copy.github.embedNote }}</p>
     </header>
 
     <!-- 列表形式：每行一个仓库，图标按仓库类型对应 -->
@@ -65,16 +55,16 @@ function iconUrl(key: string): string {
           </span>
           <span class="repo-owner">{{ repo.owner }}</span>
           <span class="repo-embed">{{ copy.github.embedAction }}</span>
-          <a
-            class="repo-out"
-            :href="repo.url"
-            target="_blank"
-            rel="noopener"
-            :title="copy.github.embedOpenTitle"
-            @click.stop
-            >↗</a
-          >
         </button>
+        <a
+          class="repo-out"
+          :href="repo.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="copy.github.embedOpenTitle"
+          :aria-label="copy.github.embedOpenTitle"
+          >↗</a
+        >
       </li>
     </ul>
 
@@ -140,6 +130,7 @@ function iconUrl(key: string): string {
 }
 
 .repo-row {
+  position: relative;
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: var(--surface);
@@ -158,7 +149,7 @@ function iconUrl(key: string): string {
   align-items: center;
   gap: 16px;
   width: 100%;
-  padding: 14px 20px;
+  padding: 14px 48px 14px 20px;
   text-align: left;
 }
 
@@ -229,17 +220,28 @@ function iconUrl(key: string): string {
 }
 
 .repo-out {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   color: var(--ink-3);
-  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  transform: translateY(-50%);
   transition:
     color var(--dur) linear,
-    transform var(--dur) linear;
+    transform var(--dur) linear,
+    background-color var(--dur) linear;
 }
 
-.repo-row:hover .repo-out {
+.repo-row:hover .repo-out,
+.repo-out:focus-visible {
   color: var(--accent-text);
-  transform: translate(2px, -2px);
+  background: var(--surface);
+  transform: translate(2px, -50%);
 }
 
 .repo-embed-note {
@@ -333,7 +335,7 @@ function iconUrl(key: string): string {
   .repo-link {
     flex-wrap: wrap;
     gap: 10px 12px;
-    padding: 14px 16px;
+    padding: 14px 44px 14px 16px;
   }
 
   .repo-text {
@@ -344,10 +346,6 @@ function iconUrl(key: string): string {
     margin-left: 0;
   }
 
-  .repo-out {
-    margin-left: auto;
-  }
-
   .c-grid {
     grid-template-columns: 1fr;
   }
@@ -356,7 +354,7 @@ function iconUrl(key: string): string {
 @media (max-width: 420px) {
   .repo-link {
     gap: 8px 10px;
-    padding: 12px;
+    padding: 12px 40px 12px 12px;
   }
 
   .repo-mark {

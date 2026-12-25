@@ -2,11 +2,12 @@
 import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-const GithubEmbedModal = defineAsyncComponent(() => import('../components/GithubEmbedModal.vue'))
-const ThanksModal = defineAsyncComponent(() => import('../components/ThanksModal.vue'))
 import { copy } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import { loadReleases, summaryOf, type ReleaseProduct } from '../utils/releases'
+
+const GithubEmbedModal = defineAsyncComponent(() => import('../components/GithubEmbedModal.vue'))
+const ThanksModal = defineAsyncComponent(() => import('../components/ThanksModal.vue'))
 
 /* 功能图标用内联 SVG：手机端没有 Segoe Fluent Icons 字体，字形图标会缺字或空白。 */
 const iconSvg: Record<string, string> = {
@@ -209,7 +210,7 @@ onUnmounted(() => {
     </div>
     <div class="deep-list">
       <article
-        v-for="(item, i) in copy.featureDetail.items"
+        v-for="item in copy.featureDetail.items"
         :key="item.title"
         class="deep-row"
         :class="{ flip: item.flip }"

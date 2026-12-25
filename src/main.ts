@@ -5,9 +5,12 @@ import { initTheme } from './composables/useTheme'
 import { router } from './router'
 import './styles/tokens.css'
 
-function createRevealObserver(): IntersectionObserver | null {
+/* 所有 v-reveal 元素共用一个观察器，避免每个区块各建一份 IntersectionObserver */
+let revealObserver: IntersectionObserver | null = null
+
+function getRevealObserver(): IntersectionObserver | null {
   if (typeof IntersectionObserver === 'undefined') return null
-  return new IntersectionObserver(
+  revealObserver ??= new IntersectionObserver(
     (entries, observer) => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
@@ -18,6 +21,7 @@ function createRevealObserver(): IntersectionObserver | null {
     },
     { threshold: 0.12, rootMargin: '0px 0px -6% 0px' },
   )
+  return revealObserver
 }
 
 initTheme()
@@ -27,18 +31,20 @@ app.use(router)
 
 app.directive('reveal', {
   mounted(el: HTMLElement) {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const io = reduce ? null : createRevealObserver()
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.classList.add('in')
+      return
+    }
+    const io = getRevealObserver()
     if (!io) {
       el.classList.add('in')
       return
     }
     el.classList.add('reveal')
     io.observe(el)
-    ;(el as unknown as { _revealIo?: IntersectionObserver })._revealIo = io
   },
   unmounted(el: HTMLElement) {
-    ;(el as unknown as { _revealIo?: IntersectionObserver })._revealIo?.disconnect()
+    revealObserver?.unobserve(el)
   },
 })
 

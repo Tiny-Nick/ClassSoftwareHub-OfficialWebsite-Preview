@@ -1,4 +1,3 @@
-
 import { nextTick, ref, watch } from 'vue'
 
 export type Theme = 'light' | 'dark'
@@ -35,7 +34,7 @@ function initialTheme(): Theme {
 
 export const theme = ref<Theme>(initialTheme())
 /* 是否仍跟随系统：没有手动选择时为 true，系统变化会实时同步 */
-export const followsSystem = ref<boolean>(readStored() === null)
+const followsSystem = ref<boolean>(readStored() === null)
 
 /* 同步浏览器 UI（地址栏、表单控件）的配色 */
 function syncChromeMeta(next: Theme): void {
@@ -170,14 +169,4 @@ export function toggleTheme(origin?: { x: number; y: number }): void {
     /* 存不下不影响本次切换 */
   }
   setTheme(next, origin)
-}
-
-export function useSystemTheme(): void {
-  followsSystem.value = true
-  try {
-    window.localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    /* 忽略存储异常 */
-  }
-  setTheme(systemTheme())
 }

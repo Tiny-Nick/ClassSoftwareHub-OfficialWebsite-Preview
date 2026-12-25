@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+import { theme } from '../composables/useTheme'
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 
@@ -48,6 +50,15 @@ function readHue(): number {
   } catch {}
   return 212
 }
+
+/* 深浅色主题的强调色不同，切换后同步轨迹色相 */
+watch(
+  theme,
+  () => {
+    baseHue = readHue()
+  },
+  { flush: 'post' },
+)
 
 function resize(): void {
   const el = canvas.value

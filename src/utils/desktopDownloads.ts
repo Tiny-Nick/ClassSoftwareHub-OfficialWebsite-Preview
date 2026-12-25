@@ -1,4 +1,3 @@
-
 const DESKTOP_REPO = 'c1201y/ClassSoftwareHub-Desktop'
 const WIN7_REPO = 'c1201y/ClassSoftwareHub-windows7'
 const ANDROID_REPO = 'c1201y/ClassSoftwareHub-Android'
@@ -255,47 +254,4 @@ export async function resolveDesktopBuilds(options?: { fresh?: boolean }): Promi
     if (stale) return { builds: stale, failed: true }
   }
   return { builds, failed: !anyOk }
-}
-
-/* ---- 加速下载 ---- */
-
-/* 自建节点启用签名与 Referer 白名单，不能前缀直拼；由后端代签 15 分钟临时链接。 */
-const SIGN_ENDPOINT = 'https://api.classsoftwarehub.cn/api/mirror-sign'
-const SIGN_TIMEOUT = 8000
-
-async function fetchSelfSignedUrl(target: string): Promise<string | null> {
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), SIGN_TIMEOUT)
-  try {
-    const response = await fetch(
-      `${SIGN_ENDPOINT}?url=${encodeURIComponent(target)}`,
-      { cache: 'no-store', signal: controller.signal },
-    )
-    if (!response.ok) return null
-    const data: unknown = await response.json()
-    const url = (data as { url?: unknown })?.url
-    return typeof url === 'string' && url ? url : null
-  } catch {
-    return null
-  } finally {
-    window.clearTimeout(timer)
-  }
-}
-
-function triggerDownload(url: string): void {
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.rel = 'noopener'
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-}
-
-export type DownloadResult = 'mirror' | 'direct'
-
-/* 点击下载：优先取自建节点签名链接；签名不可用就直接用 GitHub 原始链接下载。 */
-export async function downloadInstaller(target: string): Promise<DownloadResult> {
-  const signed = await fetchSelfSignedUrl(target)
-  triggerDownload(signed ?? target)
-  return signed ? 'mirror' : 'direct'
 }

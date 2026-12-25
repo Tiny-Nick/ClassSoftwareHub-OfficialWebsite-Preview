@@ -11,6 +11,7 @@ const emit = defineEmits<{
   (event: 'update:open', value: boolean): void
 }>()
 
+const cardRef = ref<HTMLElement | null>(null)
 const closeBtn = ref<HTMLButtonElement | null>(null)
 let keyHandler: ((event: KeyboardEvent) => void) | undefined
 let lastFocus: HTMLElement | null = null
@@ -20,7 +21,33 @@ function close(): void {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape') close()
+  if (event.key === 'Escape') {
+    close()
+    return
+  }
+  if (event.key !== 'Tab') return
+  const root = cardRef.value
+  if (!root) return
+  const items = Array.from(
+    root.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+  ).filter((el) => el.offsetParent !== null)
+  if (!items.length) {
+    event.preventDefault()
+    return
+  }
+  const first = items[0]
+  const last = items[items.length - 1]
+  const active = document.activeElement
+  if (!root.contains(active)) {
+    event.preventDefault()
+    first.focus()
+  } else if (event.shiftKey && active === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    first.focus()
+  }
 }
 
 function lock(): void {
@@ -62,7 +89,7 @@ onBeforeUnmount(unlock)
   <Teleport to="body">
     <Transition name="thanks">
       <div v-if="open" class="thanks-mask" @click.self="close">
-        <section class="thanks-card" role="dialog" aria-modal="true" :aria-label="copy.thanks.title">
+        <section ref="cardRef" class="thanks-card" role="dialog" aria-modal="true" :aria-label="copy.thanks.title">
           <header class="thanks-head">
             <div class="thanks-head-id">
               <h2 class="thanks-title">{{ copy.thanks.title }}</h2>

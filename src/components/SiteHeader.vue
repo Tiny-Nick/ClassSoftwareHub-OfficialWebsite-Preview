@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 import { copy, locale, setLocale } from '../content/copy'
 import { publicUrl } from '../utils/assets'
 import { theme, toggleTheme } from '../composables/useTheme'
 
+const route = useRoute()
 const scrolled = ref(false)
 const langOpen = ref(false)
 const langWrap = ref<HTMLElement | null>(null)
@@ -81,13 +82,13 @@ function onToggleTheme(event: MouseEvent): void {
       </RouterLink>
 
       <nav class="nav" :aria-label="copy.nav.mainAria">
-        <RouterLink :to="{ name: 'home' }" class="lnk">{{ copy.nav.home }}</RouterLink>
-        <RouterLink :to="{ name: 'download' }" class="lnk">{{ copy.nav.download }}</RouterLink>
-        <RouterLink :to="{ name: 'github' }" class="lnk">{{ copy.nav.github }}</RouterLink>
-        <a class="lnk" :href="copy.docsSite.url" rel="noopener"
+        <RouterLink :to="{ name: 'home' }" class="lnk" exact-active-class="on">{{ copy.nav.home }}</RouterLink>
+        <RouterLink :to="{ name: 'download' }" class="lnk" active-class="on">{{ copy.nav.download }}</RouterLink>
+        <RouterLink :to="{ name: 'github' }" class="lnk" active-class="on">{{ copy.nav.github }}</RouterLink>
+        <a class="lnk" :class="{ on: route.name === 'docs' }" :href="copy.docsSite.url" rel="noopener"
           >{{ copy.nav.docs }}<span class="lnk-ext" aria-hidden="true">↗</span></a
         >
-        <RouterLink :to="{ name: 'changelog' }" class="lnk">{{ copy.nav.changelog }}</RouterLink>
+        <RouterLink :to="{ name: 'changelog' }" class="lnk" active-class="on">{{ copy.nav.changelog }}</RouterLink>
       </nav>
 
       <div class="head-actions">
@@ -293,11 +294,6 @@ function onToggleTheme(event: MouseEvent): void {
     border-color var(--dur) linear,
     background-color var(--dur) linear,
     transform var(--dur-fast) var(--ease-out);
-}
-
-/* 按压先给一个即时反馈，不必等扩散动画起步 */
-.theme:active {
-  transform: scale(0.92);
 }
 
 .theme:hover {
@@ -527,15 +523,13 @@ function onToggleTheme(event: MouseEvent): void {
     height: 32px;
   }
 
+  .lang {
+    padding: 0 8px;
+  }
+
   .qq {
     padding: 0 8px;
     font-size: 12px;
-  }
-}
-
-@media (max-width: 820px) {
-  .lang {
-    padding: 0 8px;
   }
 
   /* 滚下去以后页头收紧一层，把画面还给内容 */

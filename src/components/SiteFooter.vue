@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { copy } from '../content/copy'
+import { writeClipboard } from '../utils/clipboard'
 import { publicUrl } from '../utils/assets'
 import { detectDesktopOs, noteCommandFor } from '../utils/noteGreeting'
 
@@ -18,7 +19,7 @@ const noteOsLabel = computed(() => {
   return copy.footer.noteOsOther
 })
 
-const copied = ref<'' | 'foot' | 'popup'>('')
+const copyState = ref<{ target: 'foot' | 'popup'; ok: boolean } | null>(null)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 let popupTimer: ReturnType<typeof setTimeout> | undefined
 const showNotePopup = ref(false)
@@ -34,39 +35,19 @@ function notePopupSuppressed(): boolean {
   }
 }
 
-async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    /* 权限或非安全上下文时回退到 execCommand */
-  }
-  try {
-    const ta = document.createElement('textarea')
-    ta.value = text
-    ta.setAttribute('readonly', '')
-    ta.style.position = 'fixed'
-    ta.style.top = '-1000px'
-    ta.style.opacity = '0'
-    document.body.appendChild(ta)
-    ta.select()
-    const ok = document.execCommand('copy')
-    document.body.removeChild(ta)
-    return ok
-  } catch {
-    return false
-  }
+function copyLabel(target: 'foot' | 'popup'): string {
+  const state = copyState.value
+  if (state?.target !== target) return copy.footer.noteCopy
+  return state.ok ? copy.footer.noteCopied : copy.footer.noteCopyFail
 }
 
 async function copyNoteCommand(target: 'foot' | 'popup') {
-  if (!(await writeClipboard(noteCommand))) return
-  copied.value = target
+  const ok = await writeClipboard(noteCommand)
+  copyState.value = { target, ok }
   if (copiedTimer) clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => {
-    if (copied.value === target) copied.value = ''
-  }, 1800)
+    if (copyState.value?.target === target) copyState.value = null
+  }, ok ? 1800 : 3000)
 }
 
 function closeNotePopup() {
@@ -137,7 +118,7 @@ onBeforeUnmount(() => {
           <span class="foot-note-os">{{ noteOsLabel }}</span>
           <code class="note-command">{{ noteCommand }}</code>
           <button type="button" class="note-copy" @click="copyNoteCommand('foot')">
-            {{ copied === 'foot' ? copy.footer.noteCopied : copy.footer.noteCopy }}
+            {{ copyLabel('foot') }}
           </button>
         </div>
       </div>
@@ -159,7 +140,7 @@ onBeforeUnmount(() => {
           <span class="foot-note-os">{{ noteOsLabel }}</span>
           <code class="note-command">{{ noteCommand }}</code>
           <button type="button" class="note-copy" @click="copyNoteCommand('popup')">
-            {{ copied === 'popup' ? copy.footer.noteCopied : copy.footer.noteCopy }}
+            {{ copyLabel('popup') }}
           </button>
         </div>
       </aside>
@@ -415,18 +396,7 @@ onBeforeUnmount(() => {
   .foot-note-cmd {
     width: 100%;
   }
-}
 
-@media (max-width: 480px) {
-  .foot-note .note-command {
-    flex: 1 1 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-all;
-  }
-}
-
-@media (max-width: 720px) {
   .site-foot {
     margin-top: 52px;
     padding: 26px 0 20px;
@@ -446,6 +416,15 @@ onBeforeUnmount(() => {
     padding-top: 12px;
     flex-direction: column;
     gap: 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  .foot-note .note-command {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-all;
   }
 }
 </style>

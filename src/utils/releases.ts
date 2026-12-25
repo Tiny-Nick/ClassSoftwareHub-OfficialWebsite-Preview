@@ -1,4 +1,3 @@
-
 import { publicUrl } from './assets'
 import releaseImages from '../content/release-images.json'
 
@@ -59,11 +58,11 @@ function readCache(allowStale = false): GhRelease[] | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
-    const cached = JSON.parse(raw) as { at: number; list: GhRelease[] }
-    if (Array.isArray(cached.list) && cached.list.length === 0) return null
-    if (Date.now() - cached.at < CACHE_TTL) return cached.list
+    const cached = JSON.parse(raw) as { at?: unknown; list?: unknown }
+    if (typeof cached.at !== 'number' || !Array.isArray(cached.list) || cached.list.length === 0) return null
+    if (Date.now() - cached.at < CACHE_TTL) return cached.list as GhRelease[]
     /* 请求失败时用过期缓存兜底：发布频率低，旧记录比空白页有用 */
-    return allowStale && Array.isArray(cached.list) ? cached.list : null
+    return allowStale ? (cached.list as GhRelease[]) : null
   } catch {
     return null
   }
@@ -86,7 +85,10 @@ export function lastLoadWasStale(): boolean {
 
 function loadFromCacheOrFetch(): Promise<GhRelease[]> {
   const cached = readCache()
-  if (cached) return Promise.resolve(cached)
+  if (cached) {
+    servedStale = false
+    return Promise.resolve(cached)
+  }
   return fetchAll().then(
     (list) => {
       writeCache(list)

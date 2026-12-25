@@ -239,14 +239,6 @@ button {
   line-height: 1.6;
 }
 
-/* WinUI Iconography（Segoe Fluent Icons / Segoe MDL2 Assets 字形） */
-.wicon {
-  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
-  font-weight: 400;
-  line-height: 1;
-  font-style: normal;
-}
-
 /* ---- 入场编排（配合 v-reveal 指令：进入视口加 .in，只触发一次）---- */
 
 .reveal {
@@ -291,7 +283,6 @@ button {
     animation-duration: 0.01ms !important;
   }
 }
-
 
 .theme-sweep {
   position: fixed;
