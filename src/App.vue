@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
 
-import AnnouncementBar from './components/AnnouncementBar.vue'
 import CursorTrail from './components/CursorTrail.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import SiteHeader from './components/SiteHeader.vue'
@@ -13,7 +12,6 @@ usePageMeta()
 <template>
   <CursorTrail />
   <SiteHeader />
-  <AnnouncementBar />
   <main class="wrap">
     <RouterView />
   </main>

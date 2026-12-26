@@ -32,12 +32,6 @@ export const copyZh = {
     themeToDark: '切换到深色模式',
     themeToLight: '切换到浅色模式',
   },
-  announcements: {
-    typeNotice: '通知',
-    typeInfo: '告知',
-    typeSuccess: '动态',
-    dismiss: '关闭本条公告',
-  },
   hero: {
     titlePre: '一款电教委的',
     titleHl: '图吧工具箱',

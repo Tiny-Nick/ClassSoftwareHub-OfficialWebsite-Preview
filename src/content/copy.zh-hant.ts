@@ -35,12 +35,6 @@ export const copyZhHant: typeof copyZh = {
     themeToDark: '切換到深色模式',
     themeToLight: '切換到淺色模式',
   },
-  announcements: {
-    typeNotice: '通知',
-    typeInfo: '告知',
-    typeSuccess: '動態',
-    dismiss: '關閉本條公告',
-  },
   hero: {
     titlePre: '一款電教委的',
     titleHl: '圖吧工具箱',
