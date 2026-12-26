@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { copy } from '../content/copy'
 import { writeClipboard } from '../utils/clipboard'
 import { publicUrl } from '../utils/assets'
 import { detectDesktopOs, noteCommandFor } from '../utils/noteGreeting'
+
+const ThanksModal = defineAsyncComponent(() => import('./ThanksModal.vue'))
+const thanksOpen = ref(false)
 
 const DESKTOP_URL = 'https://github.com/c1201y/ClassSoftwareHub-Desktop/releases'
 const REPO_URL = 'https://github.com/c1201y/ClassSoftwareHub'
@@ -106,6 +109,9 @@ onBeforeUnmount(() => {
           <a class="flnk" :href="copy.web.lines[0].url" rel="noopener">
             {{ copy.download.webTitle }} ↗
           </a>
+          <button type="button" class="flnk thanks-flnk" @click="thanksOpen = true">
+            {{ copy.thanks.title }}
+          </button>
         </nav>
       </div>
 
@@ -146,6 +152,8 @@ onBeforeUnmount(() => {
       </aside>
     </Transition>
   </footer>
+
+  <ThanksModal v-model:open="thanksOpen" />
 </template>
 
 <style scoped>
@@ -203,6 +211,14 @@ onBeforeUnmount(() => {
 
 .flnk:hover {
   color: var(--accent-text);
+}
+
+.thanks-flnk {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .foot-base {

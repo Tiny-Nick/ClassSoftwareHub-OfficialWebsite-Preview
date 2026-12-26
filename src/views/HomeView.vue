@@ -7,7 +7,6 @@ import { publicUrl } from '../utils/assets'
 import { loadReleases, summaryOf, type ReleaseProduct } from '../utils/releases'
 
 const GithubEmbedModal = defineAsyncComponent(() => import('../components/GithubEmbedModal.vue'))
-const ThanksModal = defineAsyncComponent(() => import('../components/ThanksModal.vue'))
 
 /* 功能图标用内联 SVG：手机端没有 Segoe Fluent Icons 字体，字形图标会缺字或空白。 */
 const iconSvg: Record<string, string> = {
@@ -45,26 +44,6 @@ function openRepoEmbed(): void {
   repoEmbedUrl.value = copy.hero.repoUrl
   repoEmbedName.value = 'ClassSoftwareHub'
   repoEmbedOpen.value = true
-}
-
-/* 鸣谢彩蛋：连续点击应用图标 5 次打开，两次点击间隔超过 1.5 秒重新计数 */
-const THANKS_CLICKS = 5
-const THANKS_WINDOW = 1500
-const thanksOpen = ref(false)
-let thanksClicks = 0
-let thanksReset = 0
-
-function onIconClick(): void {
-  window.clearTimeout(thanksReset)
-  thanksClicks += 1
-  if (thanksClicks >= THANKS_CLICKS) {
-    thanksClicks = 0
-    thanksOpen.value = true
-    return
-  }
-  thanksReset = window.setTimeout(() => {
-    thanksClicks = 0
-  }, THANKS_WINDOW)
 }
 
 const productName = (product: ReleaseProduct) =>
@@ -108,7 +87,6 @@ onMounted(async () => {
 onUnmounted(() => {
   toolsView?.disconnect()
   toolsView = null
-  window.clearTimeout(thanksReset)
 })
 </script>
 
@@ -133,14 +111,14 @@ onUnmounted(() => {
       </div>
     </div>
     <div class="hero-brand reveal-d3" v-reveal>
-      <button type="button" class="hero-icon" @click="onIconClick">
+      <div class="hero-icon">
         <img
           :src="publicUrl('/brand/app-icon.png')"
           :alt="copy.hero.iconAlt"
           width="216"
           height="216"
         />
-      </button>
+      </div>
     </div>
   </section>
 
@@ -304,8 +282,6 @@ onUnmounted(() => {
     :github-url="repoEmbedUrl"
     :app-name="repoEmbedName"
   />
-
-  <ThanksModal v-model:open="thanksOpen" />
 </template>
 
 <style scoped>
