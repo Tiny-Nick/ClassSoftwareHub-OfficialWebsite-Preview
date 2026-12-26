@@ -34,6 +34,12 @@ export const copyEn: typeof copyZh = {
     themeToDark: 'Switch to dark mode',
     themeToLight: 'Switch to light mode',
   },
+  announcements: {
+    typeNotice: 'Notice',
+    typeInfo: 'Heads-up',
+    typeSuccess: 'Update',
+    dismiss: 'Dismiss announcement',
+  },
   hero: {
     titlePre: "The class IT admin's ",
     titleHl: 'toolbox',
