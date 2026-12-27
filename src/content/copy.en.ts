@@ -78,7 +78,7 @@ export const copyEn: typeof copyZh = {
       {
         icon: 'class',
         title: 'Classroom tools',
-        text: 'Graphing, equations, picker, timer, and more built in.',
+        text: 'Graphing, picker, timer, and more built in.',
       },
       {
         icon: 'shield',
@@ -115,10 +115,10 @@ export const copyEn: typeof copyZh = {
       },
       {
         kicker: 'System tools',
-        title: 'Disk usage and cache cleanup',
-        text: 'Disk usage is shown as rectangular blocks by folder and can be expanded level by level. AppData Manager lists browser caches by size and file count, with a clear warning; it removes cache files only and leaves the folders in place.',
+        title: 'System optimization',
+        text: 'Manage taskbar and Start menu settings in one place, including left-aligned icons, search and Task View visibility, Widgets toggle, clock seconds, and always-visible tray icons.',
         image: '/shots/shot-appdata.webp',
-        alt: 'AppData Manager · cache cleanup list (actual screenshot)',
+        alt: 'System optimization · taskbar and Start menu settings (actual screenshot)',
         flip: true,
       },
       {
@@ -131,7 +131,7 @@ export const copyEn: typeof copyZh = {
       {
         kicker: 'Sidebar layout',
         title: 'Customize the sidebar layout',
-        text: 'Drag function, chemistry, volume, clipboard, and other modules into the sidebar; the preview updates in real time. Reorder or add and remove modules at any time.',
+        text: 'Drag function, volume, clipboard, and other modules into the sidebar; the preview updates in real time. Reorder or add and remove modules at any time.',
         image: '/shots/shot-layout.webp',
         alt: 'Sidebar layout · drag modules with live preview (actual screenshot)',
         flip: true,

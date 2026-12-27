@@ -80,7 +80,7 @@ export const copyZhHant: typeof copyZh = {
       {
         icon: 'class',
         title: '課堂工具',
-        text: '函數圖像、方程求解、抽號、計時等工具內置。',
+        text: '函數圖像、抽號、計時等工具內置。',
       },
       {
         icon: 'shield',
@@ -117,10 +117,10 @@ export const copyZhHant: typeof copyZh = {
       },
       {
         kicker: '系統工具',
-        title: '磁盤佔用與緩存清理',
-        text: '磁盤佔用按目錄以矩形分塊呈現，可逐層展開至具體文件夾；AppData 管理按體積與文件數列出可清理的瀏覽器緩存，清理前有明確警示，僅刪除緩存文件，不移動目錄本身。',
+        title: '系統優化',
+        text: '集中管理任務欄與開始菜單設置，支持圖標靠左對齊、搜索框與任務視圖顯隱、小組件按鈕開關、時鐘顯示秒及托盤圖標平鋪等常用調整。',
         image: '/shots/shot-appdata.webp',
-        alt: 'AppData 管理 · 緩存清理列表（實機截圖）',
+        alt: '系統優化 · 任務欄與開始菜單設置（實機截圖）',
         flip: true,
       },
       {
@@ -133,7 +133,7 @@ export const copyZhHant: typeof copyZh = {
       {
         kicker: '側邊佈局',
         title: '側邊欄自定義佈局',
-        text: '可將函數、化學、音量、剪貼板等模塊拖入側邊欄，預覽區實時呈現排布效果；模塊順序與增刪可隨時調整。',
+        text: '可將函數、音量、剪貼板等模塊拖入側邊欄，預覽區實時呈現排布效果；模塊順序與增刪可隨時調整。',
         image: '/shots/shot-layout.webp',
         alt: '側邊佈局 · 模塊拖拽與實時預覽（實機截圖）',
         flip: true,

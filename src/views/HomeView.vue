@@ -149,7 +149,7 @@ onUnmounted(() => {
     <div class="shot-frame">
       <img
         class="shot-img"
-        :src="publicUrl('/shots/shot-software.webp')"
+        :src="publicUrl('/shots/shot-hero.webp')"
         :alt="copy.hero.shotCaption"
         width="1920"
         height="1020"
@@ -742,14 +742,22 @@ onUnmounted(() => {
   }
 }
 
-/* 降级：关闭自动滚动，退回可手动横向滑动 */
+/* 系统开启减少动态效果时仍保持自动滚动，不切换为手动滚动条 */
 @media (prefers-reduced-motion: reduce) {
   .tool-rail {
-    animation: none;
+    animation-name: tool-marquee !important;
+    animation-duration: 48s !important;
+    animation-timing-function: linear !important;
+    animation-iteration-count: infinite !important;
   }
 
   .tool-rail-wrap {
-    overflow-x: auto;
+    overflow: hidden;
+  }
+
+  .tool-rail-wrap:hover .tool-rail,
+  .tool-rail.paused {
+    animation-play-state: paused !important;
   }
 }
 
