@@ -285,6 +285,7 @@ onUnmounted(() => {
 
   <!-- 底部行动区 -->
   <section class="cta" v-reveal>
+    <p class="ny-cta-kicker">{{ copy.newYear.ctaKicker }}</p>
     <h2 class="cta-title">{{ copy.cta.title }}</h2>
     <div class="cta-btns">
       <RouterLink :to="{ name: 'download' }" class="btn-solid">
