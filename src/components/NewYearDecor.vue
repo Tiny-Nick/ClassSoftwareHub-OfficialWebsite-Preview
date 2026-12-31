@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { copy } from '../content/copy'
 import { theme } from '../composables/useTheme'
@@ -54,8 +54,6 @@ const MAX_SPARKS = 1000
 const KINDS: FireworkKind[] = ['chrysanthemum', 'peony', 'willow']
 
 const bannerVisible = ref(readBannerVisible())
-const leftChars = computed(() => Array.from(copy.newYear.coupletLeft.replace(/\s+/g, '')))
-const rightChars = computed(() => Array.from(copy.newYear.coupletRight.replace(/\s+/g, '')))
 const fuPop = ref(false)
 const canvas = ref<HTMLCanvasElement | null>(null)
 
@@ -614,24 +612,6 @@ onBeforeUnmount(() => {
     </svg>
   </div>
 
-  <!-- 宽屏两侧竖挂春联（右为上联，左为下联） -->
-  <div class="ny-couplet ny-couplet-right" aria-hidden="true">
-    <span class="ny-couplet-cap" />
-    <p class="ny-couplet-text">
-      <span v-for="(ch, idx) in rightChars" :key="idx" class="ny-couplet-ch">{{ ch }}</span>
-    </p>
-    <span class="ny-couplet-knot" />
-    <span class="ny-couplet-tassel" />
-  </div>
-  <div class="ny-couplet ny-couplet-left" aria-hidden="true">
-    <span class="ny-couplet-cap" />
-    <p class="ny-couplet-text">
-      <span v-for="(ch, idx) in leftChars" :key="idx" class="ny-couplet-ch">{{ ch }}</span>
-    </p>
-    <span class="ny-couplet-knot" />
-    <span class="ny-couplet-tassel" />
-  </div>
-
   <!-- 右下角福字斗方，点击放烟花 -->
   <button
     type="button"
@@ -645,7 +625,6 @@ onBeforeUnmount(() => {
       <span class="ny-fu-diamond" />
       <span class="ny-fu-char">福</span>
     </span>
-    <span class="ny-fu-plaque">{{ copy.newYear.fuHint }}</span>
   </button>
 </template>
 
@@ -830,84 +809,11 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 竖挂春联 */
-.ny-couplet {
-  position: fixed;
-  top: 50%;
-  transform: translateY(-46%);
-  z-index: 14;
-  width: 54px;
-  padding: 14px 0 12px;
-  border-radius: 6px;
-  border: 1.5px solid #e8bd57;
-  background: linear-gradient(180deg, #d92d20, #b01710 75%, #98110b);
-  box-shadow:
-    inset 0 0 0 3px rgba(155, 18, 12, 0.9),
-    inset 0 0 0 4px rgba(243, 201, 95, 0.55),
-    0 10px 26px rgba(160, 20, 12, 0.26);
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-}
-
-.ny-couplet-right {
-  right: 32px;
-}
-
-.ny-couplet-left {
-  left: 32px;
-}
-
-.ny-couplet-cap {
-  width: 18px;
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #d49b2c, #ffe39a, #d49b2c);
-  margin-bottom: 12px;
-}
-
-.ny-couplet-text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  font-family: 'STKaiti', 'KaiTi', 'Noto Serif SC', 'Songti SC', serif;
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1.1;
-  color: #ffe596;
-  text-shadow: 0 1px 2px rgba(85, 8, 4, 0.65);
-}
-
-.ny-couplet-ch {
-  display: block;
-  text-align: center;
-}
-
-.ny-couplet-knot {
-  margin-top: 14px;
-  width: 14px;
-  height: 14px;
-  transform: rotate(45deg);
-  border: 2px solid #f3c95f;
-  background: #b81810;
-}
-
-.ny-couplet-tassel {
-  margin-top: 5px;
-  width: 8px;
-  height: 30px;
-  border-radius: 0 0 4px 4px;
-  background: linear-gradient(180deg, #f3c95f 0 5px, #e43d2f 5px);
-}
-
 /* 福字斗方 */
 .ny-fu {
   position: fixed;
   left: 22px;
-  bottom: 20px;
+  bottom: 48px;
   z-index: 32;
   display: flex;
   flex-direction: column;
@@ -954,19 +860,6 @@ onBeforeUnmount(() => {
   text-shadow: 0 1px 0 #7d0d08, 0 0 10px rgba(255, 214, 102, 0.35);
 }
 
-.ny-fu-plaque {
-  padding: 2px 9px;
-  border-radius: 4px;
-  border: 1px solid rgba(243, 201, 95, 0.75);
-  background: linear-gradient(180deg, #7a2117, #56140d);
-  color: #ffe08f;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-  box-shadow: 0 3px 8px rgba(110, 20, 12, 0.2);
-}
-
 .ny-fu.pop .ny-fu-box {
   animation: ny-fu-pop 500ms ease;
 }
@@ -983,12 +876,6 @@ onBeforeUnmount(() => {
   }
   100% {
     transform: scale(1) rotate(0);
-  }
-}
-
-@media (min-width: 1500px) {
-  .ny-couplet {
-    display: flex;
   }
 }
 
@@ -1082,10 +969,6 @@ onBeforeUnmount(() => {
 
   .ny-fu-char {
     font-size: 25px;
-  }
-
-  .ny-fu-plaque {
-    display: none;
   }
 }
 </style>
