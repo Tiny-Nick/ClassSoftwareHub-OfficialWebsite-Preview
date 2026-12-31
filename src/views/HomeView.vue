@@ -1,1084 +1,1148 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import iconUrl from '../assets/icon.png'
-import shotHero from '../assets/shot-hero.webp'
-import { GitHubIcon } from '../components/icons'
-import { latestRelease } from '../composables/useGithubRelease'
-import { clearRevealEl, reveal } from '../composables/useReveal'
 import { copy } from '../content/copy'
-import { useSeo } from '../composables/useSeo'
-import { matchMd } from '../utils/markdown'
+import { publicUrl } from '../utils/assets'
+import { loadReleases, summaryOf, type ReleaseProduct } from '../utils/releases'
 
-const TYPED = '让课堂管理更轻松'
-const typedText = ref('')
-const typingDone = ref(false)
-const runIndex = ref(0)
-const runDone = ref(false)
-const runWrap = ref<HTMLSpanElement | null>(null)
-const toolsTrack = ref<HTMLElement | null>(null)
-const toolsOffset = ref(0)
-const activeRuns = ref(new Set<number>())
-const pausedRuns = ref(new Set<number>())
-const toolsPaused = ref(false)
-const thanksOpen = ref(false)
-const thanksTrigger = ref<HTMLButtonElement | null>(null)
+const GithubEmbedModal = defineAsyncComponent(() => import('../components/GithubEmbedModal.vue'))
+const ThanksModal = defineAsyncComponent(() => import('../components/ThanksModal.vue'))
 
-const heroShot = shotHero
-
-let typeTimer: number | undefined
-let cycleTimer: number | undefined
-let toolsRaf = 0
-let toolsLastTime = 0
-let typingGeneration = 0
-
-useSeo(
-  () => copy.meta.pages.home.title,
-  () => copy.meta.pages.home.description,
-)
-
-const versionText = computed(() => latestRelease.value?.tagName || '')
-const previewText = computed(() => latestRelease.value?.previewTag || '')
-
-const runLabel = computed(() => {
-  const label = versionText.value || copy.app.meta
-  const sep = label.includes('·') ? '  ' : ' · '
-  const pv = previewText.value ? `${sep}${previewText.value}` : ''
-  const plain = TYPED.replace(/\s+/g, ' ').trim()
-  return `${plain}${sep}${label}${pv}   ·   ${plain}${sep}${label}${pv}   ·   `
-})
-
-const brief = computed(() => latestRelease.value?.brief.slice(0, 4) ?? [])
-
-function prefersReduced(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/* 功能图标用内联 SVG：手机端没有 Segoe Fluent Icons 字体，字形图标会缺字或空白。 */
+const iconSvg: Record<string, string> = {
+  apps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',
+  ai: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9Z"/><path d="M18.5 3v3.2M17 4.6h3M6 17v2.6M4.9 18.3h2.2"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v10"/><path d="m7.8 10.7 4.2 4.2 4.2-4.2"/><path d="M5 18.5h14"/></svg>',
+  clean: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="5" rx="1.4"/><path d="M6.5 10v7.4A1.6 1.6 0 0 0 8.1 19h7.8a1.6 1.6 0 0 0 1.6-1.6V10"/><path d="M10 13.2v3.2M14 13.2v3.2"/></svg>',
+  class: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="12.5" rx="1.8"/><path d="M7 9h10M7 12.4h6"/><path d="M9.5 20h5"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5.5 6v5.6c0 3.9 2.6 7 6.5 8.4 3.9-1.4 6.5-4.5 6.5-8.4V6Z"/><path d="m9.4 11.8 1.8 1.8 3.4-3.6"/></svg>',
 }
 
-function startTyping(): void {
-  window.clearTimeout(typeTimer)
-  window.clearTimeout(cycleTimer)
-  const gen = ++typingGeneration
-  typedText.value = ''
-  typingDone.value = false
-  if (prefersReduced()) {
-    typedText.value = TYPED
-    typingDone.value = true
+interface RecentEntry {
+  id: number
+  date: string
+  version: string
+  preview: boolean
+  product: ReleaseProduct
+  summary: string
+}
+
+const recent = ref<RecentEntry[]>([])
+const recentState = ref<'loading' | 'ready' | 'error'>('loading')
+
+/* 工具跑马灯只在可见时滚动：离屏暂停后不再持续合成一条超宽图层。 */
+const toolsEl = ref<HTMLElement | null>(null)
+const coarsePointer = ref(false)
+const toolsPaused = ref(true)
+let toolsView: IntersectionObserver | null = null
+
+/* 主页大圆形 GitHub 入口：与 GitHub 页一致，经自建加速内嵌打开（只读） */
+const repoEmbedOpen = ref(false)
+const repoEmbedUrl = ref('')
+const repoEmbedName = ref('')
+function openRepoEmbed(): void {
+  repoEmbedUrl.value = copy.hero.repoUrl
+  repoEmbedName.value = 'ClassSoftwareHub'
+  repoEmbedOpen.value = true
+}
+
+/* 鸣谢彩蛋：连续点击应用图标 5 次打开，两次点击间隔超过 1.5 秒重新计数 */
+const THANKS_CLICKS = 5
+const THANKS_WINDOW = 1500
+const thanksOpen = ref(false)
+let thanksClicks = 0
+let thanksReset = 0
+
+function onIconClick(): void {
+  window.clearTimeout(thanksReset)
+  thanksClicks += 1
+  if (thanksClicks >= THANKS_CLICKS) {
+    thanksClicks = 0
+    thanksOpen.value = true
     return
   }
-  let i = 0
-  const step = (): void => {
-    if (gen !== typingGeneration) return
-    typedText.value = TYPED.slice(0, i + 1)
-    i += 1
-    if (i < TYPED.length) {
-      typeTimer = window.setTimeout(step, 70)
-    } else {
-      typingDone.value = true
-    }
-  }
-  step()
-  cycleTimer = window.setTimeout(startTyping, 11000)
+  thanksReset = window.setTimeout(() => {
+    thanksClicks = 0
+  }, THANKS_WINDOW)
 }
 
-function runEnter(id: number): void {
-  activeRuns.value.add(id)
-}
+const productName = (product: ReleaseProduct) =>
+  product === 'desktop'
+    ? copy.changelog.productDesktop
+    : product === 'win7'
+      ? copy.changelog.productWin7
+      : copy.changelog.productSite
 
-function runLeave(id: number): void {
-  activeRuns.value.delete(id)
-}
-
-function runTogglePause(id: number, ev?: MouseEvent): void {
-  ev?.stopPropagation()
-  if (pausedRuns.value.has(id)) {
-    pausedRuns.value.delete(id)
+onMounted(async () => {
+  coarsePointer.value = !!window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 720
+  if (toolsEl.value && 'IntersectionObserver' in window) {
+    toolsView = new IntersectionObserver(
+      (entries) => {
+        toolsPaused.value = !entries.some((entry) => entry.isIntersecting)
+      },
+      { rootMargin: '120px 0px' },
+    )
+    toolsView.observe(toolsEl.value)
   } else {
-    pausedRuns.value.add(id)
+    toolsPaused.value = false
   }
-}
-
-function isRunPaused(id: number): boolean {
-  return pausedRuns.value.has(id)
-}
-
-/* 内置工具横向自动滚动：悬停暂停，可拖拽浏览 */
-function toolsStep(now: number): void {
-  if (toolsLastTime && !toolsPaused.value && toolsTrack.value) {
-    const dt = Math.min(64, now - toolsLastTime)
-    toolsOffset.value -= dt * 0.045
-    const el = toolsTrack.value
-    const singleWidth = el.scrollWidth / 2
-    if (singleWidth > 0 && -toolsOffset.value >= singleWidth) {
-      toolsOffset.value += singleWidth
-    }
+  try {
+    recent.value = (await loadReleases()).slice(0, 3).map((rel) => {
+      const summary = summaryOf(rel.body)
+      return {
+        id: rel.id,
+        date: rel.published_at.slice(0, 10),
+        version: rel.tag_name,
+        preview: rel.prerelease,
+        product: rel.product,
+        summary,
+      }
+    })
+    recentState.value = 'ready'
+  } catch {
+    recentState.value = 'error'
   }
-  toolsLastTime = now
-  toolsRaf = requestAnimationFrame(toolsStep)
-}
-
-let dragStartX = 0
-let dragStartOffset = 0
-let draggingTools = false
-
-function toolsPointerDown(ev: PointerEvent): void {
-  draggingTools = true
-  dragStartX = ev.clientX
-  dragStartOffset = toolsOffset.value
-  toolsPaused.value = true
-}
-
-function toolsPointerMove(ev: PointerEvent): void {
-  if (!draggingTools) return
-  toolsOffset.value = dragStartOffset + (ev.clientX - dragStartX)
-  const el = toolsTrack.value
-  if (!el) return
-  const singleWidth = el.scrollWidth / 2
-  if (singleWidth > 0) {
-    while (toolsOffset.value > 0) toolsOffset.value -= singleWidth
-    while (-toolsOffset.value >= singleWidth) toolsOffset.value += singleWidth
-  }
-}
-
-function toolsPointerUp(): void {
-  if (!draggingTools) return
-  draggingTools = false
-  toolsPaused.value = false
-}
-
-function openThanks(): void {
-  thanksOpen.value = true
-}
-
-function closeThanks(): void {
-  thanksOpen.value = false
-  thanksTrigger.value?.focus()
-}
-
-function onGlobalKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape') {
-    if (thanksOpen.value) closeThanks()
-  }
-}
-
-function openWeb(): void {
-  const line = Math.random() < 0.5 ? copy.web.lines[0] : copy.web.lines[1]
-  window.open(line.url, '_blank', 'noopener,noreferrer')
-}
-
-function primaryDownload(): void {
-  window.location.href = '/download'
-}
-
-function animClass(id: string): string {
-  return activeRuns.value.has(id) ? 'is-running' : ''
-}
-
-onMounted(() => {
-  startTyping()
-  if (!prefersReduced()) {
-    toolsRaf = requestAnimationFrame(toolsStep)
-  }
-  document.addEventListener('keydown', onGlobalKey)
-  runDone.value = true
-  runWrap.value?.classList.add('is-ready')
 })
 
-onBeforeUnmount(() => {
-  window.clearTimeout(typeTimer)
-  window.clearTimeout(cycleTimer)
-  cancelAnimationFrame(toolsRaf)
-  document.removeEventListener('keydown', onGlobalKey)
-  typingGeneration += 1
+onUnmounted(() => {
+  toolsView?.disconnect()
+  toolsView = null
+  window.clearTimeout(thanksReset)
 })
 </script>
 
 <template>
-  <div class="home-page">
-    <section class="hero section-wrap">
-      <div class="hero-copy">
-        <div ref="reveal" class="reveal hero-eyebrow">
-          <img class="hero-mini-icon" :src="iconUrl" :alt="copy.hero.iconAlt" width="18" height="18" />
-          <span>{{ copy.app.subtitle }}</span>
-          <span v-if="versionText" class="ver-pill">{{ versionText }}</span>
-        </div>
-
-        <h1 class="hero-title">
-          <span class="hero-title-line">{{ copy.hero.titlePre }}</span>
-          <span class="hero-title-line">
-            <span class="hero-title-hl">{{ copy.hero.titleHl }}</span>
-          </span>
-        </h1>
-
-        <p class="hero-lede">{{ copy.hero.lede }}</p>
-
-        <div class="hero-actions">
-          <button type="button" class="btn-primary btn-lg" @click="primaryDownload">
-            <span>{{ copy.hero.primaryAction }}</span>
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </button>
-          <button type="button" class="btn-secondary btn-lg" @click="openWeb">
-            {{ copy.hero.webAction }}
-          </button>
-          <a class="btn-ghost btn-lg" :href="copy.hero.repoUrl" target="_blank" rel="noopener noreferrer">
-            <GitHubIcon :size="15" />
-            <span>{{ copy.hero.githubAction }}</span>
-          </a>
-        </div>
-
-        <div class="hero-run-wrap" ref="runWrap">
-          <div class="hero-run-inner">
-            <span class="hero-run-typed">
-              {{ typedText }}<span class="hero-run-caret" :class="{ done: typingDone }" />
-            </span>
-          </div>
-        </div>
+  <!-- Hero：左文案 + 右应用图标 -->
+  <section class="hero">
+    <div class="hero-copy">
+      <h1 class="hero-title reveal-d1" v-reveal>
+        {{ copy.hero.titlePre }}<span class="hl">{{ copy.hero.titleHl }}</span>
+      </h1>
+      <p class="hero-lede reveal-d2" v-reveal>{{ copy.hero.lede }}</p>
+      <div class="hero-cta reveal-d3" v-reveal>
+        <RouterLink :to="{ name: 'download' }" class="btn-solid">
+          {{ copy.hero.primaryAction }}<span class="arr" aria-hidden="true">→</span>
+        </RouterLink>
+        <a class="btn-ghost" :href="copy.web.lines[0].url" rel="noopener">
+          {{ copy.hero.webAction }}<span class="arr" aria-hidden="true">↗</span>
+        </a>
+        <button type="button" class="btn-ghost" @click="openRepoEmbed">
+          {{ copy.hero.githubAction }}<span class="arr" aria-hidden="true">↗</span>
+        </button>
       </div>
+    </div>
+    <div class="hero-brand reveal-d3" v-reveal>
+      <button type="button" class="hero-icon" @click="onIconClick">
+        <img
+          :src="publicUrl('/brand/app-icon.png')"
+          :alt="copy.hero.iconAlt"
+          width="216"
+          height="216"
+        />
+      </button>
+    </div>
+  </section>
 
-      <div ref="reveal" class="reveal hero-visual">
-        <div class="shot-frame hero-shot-frame">
-          <div class="shot-bar" aria-hidden="true">
-            <span class="shot-dots"><i /><i /><i /></span>
-            <span class="shot-url">classsoftwarehub.cn</span>
-          </div>
-          <img class="shot-img" :src="heroShot" :alt="copy.hero.shotCaption" fetchpriority="high" />
-        </div>
-        <p class="shot-caption">{{ copy.hero.shotCaption }}</p>
-      </div>
-    </section>
+  <!-- 实机主界面 -->
+  <figure class="shot" v-reveal>
+    <div class="shot-frame">
+      <img
+        class="shot-img"
+        :src="publicUrl('/shots/shot-hero.webp')"
+        :alt="copy.hero.shotCaption"
+        width="1920"
+        height="1020"
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
+    </div>
+    <figcaption class="shot-cap micro">{{ copy.hero.shotCaption }}</figcaption>
+  </figure>
 
-    <!-- 特性概览 -->
-    <section class="section-wrap block" :aria-label="copy.features.aria">
-      <div ref="reveal" class="reveal section-head">
-        <h2 class="section-title">{{ copy.features.title }}</h2>
-      </div>
-      <div class="feature-grid">
-        <article
-          v-for="(item, idx) in copy.features.items"
-          :key="item.title"
-          ref="reveal"
-          class="reveal feature-card"
-          :style="{ '--reveal-delay': `${(idx % 3) * 55}ms` }"
+  <!-- 内置工具（LED 屏式自动滚动） -->
+  <section ref="toolsEl" class="tools" v-reveal>
+    <div class="sec-head">
+      <h2 class="sec-title">{{ copy.tools.title }}</h2>
+      <p class="sec-note">{{ copy.tools.note }}</p>
+    </div>
+    <div class="tool-rail-wrap">
+      <ul class="tool-rail" :class="{ paused: toolsPaused }">
+        <li v-for="tool in copy.tools.items" :key="tool.name" class="tool-card">
+          <p class="micro tool-cat">{{ tool.cat }}</p>
+          <p class="tool-name">{{ tool.name }}</p>
+          <p class="tool-desc">{{ tool.desc }}</p>
+        </li>
+        <!-- 第二份用于无缝循环，对读屏隐藏 -->
+        <li
+          v-for="tool in coarsePointer ? [] : copy.tools.items"
+          :key="'dup-' + tool.name"
+          class="tool-card"
+          aria-hidden="true"
         >
-          <div class="feature-icon" aria-hidden="true">
-            <svg v-if="item.icon === 'apps'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
-              <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
-              <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
-              <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
-            </svg>
-            <svg v-else-if="item.icon === 'ai'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.7z" />
-              <path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
-            </svg>
-            <svg v-else-if="item.icon === 'download'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" />
-              <path d="M5 19h14" />
-            </svg>
-            <svg v-else-if="item.icon === 'clean'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 3l7 7-9 9H5v-7z" />
-              <path d="M11 6l7 7" />
-            </svg>
-            <svg v-else-if="item.icon === 'class'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="12" rx="2" />
-              <path d="M8 20h8M12 16v4M7.5 10h9" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l7.5 3v5.5c0 4.8-3.2 8-7.5 9.5-4.3-1.5-7.5-4.7-7.5-9.5V6z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
-          </div>
-          <h3 class="feature-title">{{ item.title }}</h3>
-          <p class="feature-text">{{ item.text }}</p>
-        </article>
-      </div>
-    </section>
+          <p class="micro tool-cat">{{ tool.cat }}</p>
+          <p class="tool-name">{{ tool.name }}</p>
+          <p class="tool-desc">{{ tool.desc }}</p>
+        </li>
+      </ul>
+    </div>
+  </section>
 
-    <!-- 主要功能详解（首页由上到下顺序） -->
-    <section class="section-wrap block" :aria-label="copy.featureDetail.aria">
-      <div ref="reveal" class="reveal section-head">
-        <h2 class="section-title">{{ copy.featureDetail.title }}</h2>
-      </div>
-      <div class="detail-list">
-        <article
-          v-for="item in copy.featureDetail.items"
-          :key="item.title"
-          ref="reveal"
-          class="reveal detail-row"
-          :class="{ 'is-flip': item.flip }"
-        >
-          <div class="detail-copy">
-            <p class="detail-kicker">{{ item.kicker }}</p>
-            <h3 class="detail-title">{{ item.title }}</h3>
-            <p class="detail-text">{{ item.text }}</p>
-          </div>
-          <figure class="detail-shot">
-            <div class="shot-frame">
-              <img class="shot-img" :src="item.image" :alt="item.alt" loading="lazy" />
-            </div>
-            <figcaption class="shot-caption">{{ item.alt }}</figcaption>
-          </figure>
-        </article>
-      </div>
-    </section>
+  <!-- 功能一览（快速扫描） -->
+  <section class="features" :aria-label="copy.features.aria" v-reveal>
+    <div class="sec-head">
+      <h2 class="sec-title">{{ copy.features.title }}</h2>
+    </div>
+    <ul class="feat-grid">
+      <li v-for="item in copy.features.items" :key="item.title" class="feat-card">
+        <span class="feat-ico" aria-hidden="true" v-html="iconSvg[item.icon] || iconSvg.apps" />
+        <h3 class="feat-name">{{ item.title }}</h3>
+        <p class="feat-text">{{ item.text }}</p>
+      </li>
+    </ul>
+  </section>
 
-    <!-- 首页入口 -->
-    <section class="section-wrap block">
-      <div ref="reveal" class="reveal quickstart">
-        <div class="quickstart-copy">
-          <p class="detail-kicker">{{ copy.detail.kicker }}</p>
-          <h2 class="detail-title">{{ copy.detail.title }}</h2>
-          <p class="detail-text">{{ copy.detail.text }}</p>
-          <ul class="quickstart-points">
-            <li v-for="p in copy.detail.points" :key="p">{{ p }}</li>
-          </ul>
-        </div>
-        <figure class="detail-shot">
-          <div class="shot-frame">
-            <img class="shot-img" :src="heroShot" :alt="copy.detail.shotCaption" loading="lazy" />
-          </div>
-          <figcaption class="shot-caption">{{ copy.detail.shotCaption }}</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- 内置工具自动滚动带（悬停暂停） -->
-    <section class="block tools-section" :aria-label="copy.tools.title">
-      <div class="section-wrap">
-        <div ref="reveal" class="reveal section-head tools-head">
-          <h2 class="section-title">{{ copy.tools.title }}</h2>
-          <p class="tools-note">{{ copy.tools.note }}</p>
-        </div>
-      </div>
-      <div
-        class="tools-viewport"
-        @mouseenter="toolsPaused = true"
-        @mouseleave="toolsPaused = false; toolsPointerUp()"
-        @pointerdown="toolsPointerDown"
-        @pointermove="toolsPointerMove"
-        @pointerup="toolsPointerUp"
-        @pointercancel="toolsPointerUp"
+  <!-- 功能详述（图文左右交替，真实截图） -->
+  <section class="deep" :aria-label="copy.featureDetail.aria" v-reveal>
+    <div class="sec-head">
+      <h2 class="sec-title">{{ copy.featureDetail.title }}</h2>
+    </div>
+    <div class="deep-list">
+      <article
+        v-for="item in copy.featureDetail.items"
+        :key="item.title"
+        class="deep-row"
+        :class="{ flip: item.flip }"
       >
-        <div ref="toolsTrack" class="tools-track" :style="{ transform: `translate3d(${toolsOffset}px, 0, 0)` }">
-          <div
-            v-for="round in 2"
-            :key="round"
-            class="tools-set"
-            :aria-hidden="round === 2"
-          >
-            <article v-for="tool in copy.tools.items" :key="`${round}-${tool.name}`" class="tool-card">
-              <span class="tool-cat">{{ tool.cat }}</span>
-              <h3 class="tool-name">{{ tool.name }}</span>
-              <p class="tool-desc">{{ tool.desc }}</p>
-            </article>
+        <figure class="deep-shot">
+          <div class="shot-frame">
+            <img :src="publicUrl(item.image)" :alt="item.alt" loading="lazy" decoding="async" />
           </div>
+          <figcaption class="shot-cap micro">{{ item.alt }}</figcaption>
+        </figure>
+        <div class="deep-copy">
+          <p class="micro kicker">{{ item.kicker }}</p>
+          <h3 class="deep-title">{{ item.title }}</h3>
+          <p class="deep-text">{{ item.text }}</p>
         </div>
-      </div>
-    </section>
+      </article>
+    </div>
+  </section>
 
-    <!-- 更新速览 -->
-    <section class="section-wrap block">
-      <div ref="reveal" class="reveal brief-card">
-        <div class="brief-head">
-          <h2 class="brief-title">{{ copy.changelogBrief.title }}</h2>
-          <RouterLink to="/changelog" class="text-link">{{ copy.changelogBrief.viewAll }} →</RouterLink>
-        </div>
-        <ul v-if="brief.length" class="brief-list">
-          <li v-for="(line, idx) in brief" :key="idx" v-html="matchMd(line)" />
-        </ul>
-        <p v-else class="brief-empty">{{ latestRelease ? copy.changelogBrief.error : copy.changelogBrief.loading }}</p>
+  <!-- 快速开始（图文左右） -->
+  <section class="detail" v-reveal>
+    <figure class="detail-shot">
+      <div class="shot-frame">
+        <img
+          :src="publicUrl('/shots/shot-app-home.webp')"
+          :alt="copy.detail.shotCaption"
+          width="1920"
+          height="1020"
+          loading="lazy"
+        />
       </div>
-    </section>
+      <figcaption class="shot-cap micro">{{ copy.detail.shotCaption }}</figcaption>
+    </figure>
+    <div class="detail-copy">
+      <p class="micro kicker">{{ copy.detail.kicker }}</p>
+      <h2 class="sec-title">{{ copy.detail.title }}</h2>
+      <p class="detail-text">{{ copy.detail.text }}</p>
+      <ul class="detail-points">
+        <li v-for="point in copy.detail.points" :key="point">{{ point }}</li>
+      </ul>
+    </div>
+  </section>
 
-    <!-- 下载行动区（新中式金框圆角卡，区别于大红砖块） -->
-    <section class="section-wrap block">
-      <div ref="reveal" class="reveal cta-panel ny-cta">
-        <span class="ny-cta-corner ny-cta-corner-tl" aria-hidden="true" />
-        <span class="ny-cta-corner ny-cta-corner-tr" aria-hidden="true" />
-        <span class="ny-cta-corner ny-cta-corner-bl" aria-hidden="true" />
-        <span class="ny-cta-corner ny-cta-corner-br" aria-hidden="true" />
-        <span class="ny-cta-knot ny-cta-knot-left" aria-hidden="true">
-          <svg viewBox="0 0 48 120">
-            <path d="M24 0 V26" stroke="#c8922a" stroke-width="2" />
-            <circle cx="24" cy="28" r="3.5" fill="#d4a236" />
-            <g fill="none" stroke="#c8281d" stroke-width="3" stroke-linecap="round">
-              <path d="M24 32 L38 46 L24 60 L10 46 Z" />
-              <path d="M24 38 L32 46 L24 54 L16 46 Z" />
-              <path d="M10 46 L4 40 M38 46 L44 40" />
-            </g>
-            <circle cx="24" cy="64" r="4" fill="#d4a236" />
-            <g stroke="#c8281d" stroke-width="2" stroke-linecap="round">
-              <path d="M20 69 L17 104" />
-              <path d="M24 69 V110" />
-              <path d="M28 69 L31 104" />
-            </g>
-          </svg>
+  <!-- 版本记录摘要 -->
+  <section class="recent" v-reveal>
+    <div class="sec-head">
+      <h2 class="sec-title">{{ copy.changelogBrief.title }}</h2>
+      <RouterLink :to="{ name: 'changelog' }" class="sec-more">
+        {{ copy.changelogBrief.viewAll }}<span class="arr" aria-hidden="true">→</span>
+      </RouterLink>
+    </div>
+
+    <ul v-if="recent.length" class="rel-list">
+      <li v-for="entry in recent" :key="entry.id" class="rel-item">
+        <span class="d">{{ entry.date }}</span>
+        <span class="v">{{ entry.version }}</span>
+        <span class="c">
+          <span class="chan" :class="entry.preview ? 'preview' : 'stable'">
+            {{ entry.preview ? copy.changelog.channelPreview : copy.changelog.channelStable }}
+          </span>
         </span>
-        <span class="ny-cta-knot ny-cta-knot-right" aria-hidden="true">
-          <svg viewBox="0 0 48 120">
-            <path d="M24 0 V26" stroke="#c8922a" stroke-width="2" />
-            <circle cx="24" cy="28" r="3.5" fill="#d4a236" />
-            <g fill="none" stroke="#c8281d" stroke-width="3" stroke-linecap="round">
-              <path d="M24 32 L38 46 L24 60 L10 46 Z" />
-              <path d="M24 38 L32 46 L24 54 L16 46 Z" />
-              <path d="M10 46 L4 40 M38 46 L44 40" />
-            </g>
-            <circle cx="24" cy="64" r="4" fill="#d4a236" />
-            <g stroke="#c8281d" stroke-width="2" stroke-linecap="round">
-              <path d="M20 69 L17 104" />
-              <path d="M24 69 V110" />
-              <path d="M28 69 L31 104" />
-            </g>
-          </svg>
-        </span>
-        <div class="cta-body">
-          <p class="ny-cta-kicker">{{ copy.newYear.ctaKicker }}</p>
-          <h2 class="cta-title">{{ copy.cta.title }}</h2>
-          <div class="cta-actions">
-            <RouterLink to="/download" class="btn-gold btn-lg">
-              <span>{{ copy.cta.download }}</span>
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 8h10M9 4l4 4-4 4" />
-              </svg>
-            </RouterLink>
-            <button type="button" class="btn-cta-ghost btn-lg" @click="openWeb">
-              {{ copy.cta.web }}
-            </button>
-            <a class="btn-cta-ghost btn-lg" :href="copy.hero.repoUrl" target="_blank" rel="noopener noreferrer">
-              {{ copy.cta.github }}
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
+        <span class="s">{{
+          entry.summary
+            ? `${productName(entry.product)} · ${entry.summary}`
+            : productName(entry.product)
+        }}</span>
+      </li>
+    </ul>
+    <p v-else-if="recentState === 'loading'" class="rel-state">{{ copy.changelogBrief.loading }}</p>
+    <p v-else class="rel-state">{{ copy.changelogBrief.error }}</p>
+  </section>
 
-    <!-- 鸣谢弹窗（内容保持不变） -->
-    <Transition name="fade">
-      <div v-if="thanksOpen" class="modal-mask" @click.self="closeThanks">
-        <div class="modal-card thanks-card" role="dialog" aria-modal="true" :aria-label="copy.thanks.title">
-          <div class="modal-head">
-            <h3 class="modal-title">{{ copy.thanks.title }}</h3>
-            <button type="button" class="icon-btn" :aria-label="copy.thanks.close" @click="closeThanks">×</button>
-          </div>
-          <p class="thanks-lede">{{ copy.thanks.lede }}</p>
-          <section v-for="g in copy.thanks.groups" :key="g.title" class="thanks-group">
-            <h4 class="thanks-group-title">{{ g.title }}</h4>
-            <ul class="thanks-list">
-              <li v-for="p in g.items" :key="p.name" class="thanks-item">
-                <a v-if="p.url" :href="p.url" target="_blank" rel="noopener noreferrer" class="thanks-name">{{ p.name }} ↗</a>
-                <span v-else class="thanks-name">{{ p.name }}</span>
-                <p class="thanks-desc">{{ p.desc }}</p>
-              </li>
-            </ul>
-          </section>
-        </div>
-      </div>
-    </Transition>
-  </div>
+  <!-- 底部行动区 -->
+  <section class="cta" v-reveal>
+    <p class="ny-cta-kicker">{{ copy.newYear.ctaKicker }}</p>
+    <h2 class="cta-title">{{ copy.cta.title }}</h2>
+    <div class="cta-btns">
+      <RouterLink :to="{ name: 'download' }" class="btn-solid">
+        {{ copy.cta.download }}<span class="arr" aria-hidden="true">→</span>
+      </RouterLink>
+      <a class="btn-ghost" :href="copy.web.lines[0].url" rel="noopener">
+        {{ copy.cta.web }}<span class="arr" aria-hidden="true">↗</span>
+      </a>
+      <button type="button" class="btn-ghost" @click="openRepoEmbed">
+        {{ copy.cta.github }}<span class="arr" aria-hidden="true">↗</span>
+      </button>
+    </div>
+  </section>
+
+  <GithubEmbedModal
+    v-model:open="repoEmbedOpen"
+    :github-url="repoEmbedUrl"
+    :app-name="repoEmbedName"
+  />
+
+  <ThanksModal v-model:open="thanksOpen" />
 </template>
 
 <style scoped>
+/* 首屏以下的大区块延迟渲染，滚动到附近再布局绘制；auto 保留上次尺寸，避免滚动条跳动。 */
+.features,
+.deep,
+.detail,
+.recent,
+.cta {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 700px;
+}
+
+/* ---- Hero ---- */
+
 .hero {
   display: grid;
-  grid-template-columns: 0.95fr 1.05fr;
-  gap: 44px;
+  grid-template-columns: minmax(0, 1.35fr) auto;
+  gap: 40px;
   align-items: center;
-  padding-top: 52px;
-  padding-bottom: 44px;
-}
-
-.hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  margin-bottom: 20px;
-}
-
-.hero-mini-icon {
-  border-radius: 4px;
-}
-
-.ver-pill {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 11.5px;
-  font-weight: 600;
+  padding-top: 64px;
 }
 
 .hero-title {
-  margin: 0 0 18px;
-  font-size: clamp(32px, 4.2vw, 50px);
-  line-height: 1.14;
-  letter-spacing: -0.03em;
+  font-size: clamp(44px, 6vw, 68px);
   font-weight: 700;
-  color: var(--text-primary);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin-bottom: 20px;
 }
 
-.hero-title-line {
-  display: block;
-}
-
-.hero-title-hl {
-  color: var(--accent-text);
+.hl {
+  color: var(--ink);
+  background: var(--glow);
+  border-radius: 12px;
+  padding: 0 14px;
+  white-space: nowrap;
 }
 
 .hero-lede {
-  margin: 0 0 28px;
-  font-size: 16px;
-  line-height: 1.75;
-  color: var(--text-secondary);
-  max-width: 500px;
+  font-size: var(--fs-lead);
+  line-height: 1.85;
+  color: var(--ink-2);
+  max-width: 34em;
+  margin-bottom: 30px;
 }
 
-.hero-actions {
+.hero-cta {
   display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.hero-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.hero-icon {
+  display: block;
+  border-radius: 24%;
+  touch-action: manipulation;
+}
+
+.hero-brand img {
+  display: block;
+  width: 216px;
+  height: 216px;
+  border-radius: 52px;
+  transition: transform 400ms var(--ease-out);
+}
+
+.hero-brand:hover img {
+  transform: rotate(-2deg) scale(1.03);
+}
+
+/* ---- 按钮 ---- */
+
+.btn-solid {
+  display: inline-flex;
   align-items: center;
   gap: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 11px 24px;
+  border-radius: 999px;
+  transition:
+    background-color var(--dur) linear,
+    transform 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out);
 }
 
-.btn-lg {
-  height: 44px;
-  padding: 0 20px;
-  font-size: 14px;
-  border-radius: var(--radius-md);
+.btn-solid:hover {
+  background: var(--accent-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-1);
 }
 
 .btn-ghost {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-weight: 500;
-  color: var(--text-secondary);
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  transition:
+    border-color var(--dur) linear,
+    background-color var(--dur) linear;
 }
 
 .btn-ghost:hover {
-  color: var(--text-primary);
-  background: var(--bg-subtle);
+  border-color: var(--accent-text);
+  background: var(--surface-2);
 }
 
-.hero-run-wrap {
-  margin-top: 22px;
-  min-height: 24px;
-  font-size: 13px;
-  color: var(--text-tertiary);
-  font-family: 'Cascadia Mono', Consolas, monospace;
+.btn-solid .arr,
+.btn-ghost .arr,
+.sec-more .arr {
+  transition: transform var(--dur) linear;
 }
 
-.hero-run-caret {
-  display: inline-block;
-  width: 7px;
-  height: 14px;
-  margin-left: 3px;
-  vertical-align: -2px;
-  background: var(--accent);
-  animation: caret-blink 1s steps(1) infinite;
+.btn-solid:hover .arr,
+.btn-ghost:hover .arr,
+.sec-more:hover .arr {
+  transform: translateX(3px);
 }
 
-.hero-run-caret.done {
-  opacity: 0.55;
-}
+/* ---- 实机截图 ---- */
 
-@keyframes caret-blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
-}
-
-.hero-visual {
-  min-width: 0;
+.shot {
+  margin: 44px 0 0;
 }
 
 .shot-frame {
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
   overflow: hidden;
+  background: var(--surface-2);
+  transition:
+    transform 400ms var(--ease-out),
+    box-shadow 400ms var(--ease-out);
 }
 
-.hero-shot-frame {
-  box-shadow: 0 24px 56px -20px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(15, 23, 42, 0.04);
+.shot-frame:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-2);
 }
 
-.shot-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-}
-
-.shot-dots {
-  display: inline-flex;
-  gap: 5px;
-}
-
-.shot-dots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #cbd5e1;
-}
-
-.shot-url {
-  font-size: 11.5px;
-  color: var(--text-tertiary);
-}
-
-.shot-img {
+.shot-img,
+.shot-frame img {
   display: block;
   width: 100%;
   height: auto;
 }
 
-.shot-caption {
-  margin: 12px 0 0;
-  font-size: 12.5px;
-  color: var(--text-tertiary);
+.shot-cap {
+  margin-top: 12px;
   text-align: center;
+  color: var(--ink-3);
+  font-weight: 400;
 }
 
-.block {
-  padding-top: 44px;
-  padding-bottom: 44px;
-}
+/* ---- 区块头 ---- */
 
-.section-head {
-  margin-bottom: 26px;
-}
-
-.section-title {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.feature-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.feature-card {
-  padding: 24px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.feature-card:hover {
-  border-color: var(--accent-border);
-  box-shadow: var(--shadow-md);
-}
-
-.feature-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 16px;
-}
-
-.feature-title {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.feature-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
-
-.detail-list {
-  display: flex;
-  flex-direction: column;
-  gap: 56px;
-}
-
-.detail-row {
-  display: grid;
-  grid-template-columns: 0.85fr 1.15fr;
-  gap: 40px;
-  align-items: center;
-}
-
-.detail-row.is-flip .detail-copy {
-  order: 2;
-}
-
-.detail-row.is-flip .detail-shot {
-  order: 1;
-}
-
-.detail-copy,
-.detail-shot {
-  min-width: 0;
-  margin: 0;
-}
-
-.detail-kicker {
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent-text);
-}
-
-.detail-title {
-  margin: 0 0 14px;
-  font-size: 26px;
-  line-height: 1.3;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.detail-text {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.8;
-  color: var(--text-secondary);
-}
-
-.quickstart {
-  display: grid;
-  grid-template-columns: 0.85fr 1.15fr;
-  gap: 40px;
-  align-items: center;
-  padding: 32px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
-}
-
-.quickstart-points {
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.quickstart-points li {
+.sec-head {
   position: relative;
-  padding-left: 20px;
-}
-
-.quickstart-points li::before {
-  content: '✓';
-  position: absolute;
-  left: 0;
-  color: var(--accent-text);
-  font-weight: 700;
-}
-
-.tools-section {
-  overflow: hidden;
-}
-
-.tools-head {
   display: flex;
   align-items: baseline;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+  padding-left: 16px;
+}
+
+/* 蓝色竖条装饰：全站区块的统一签名 */
+.sec-head::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.18em;
+  width: 5px;
+  height: 1.15em;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.sec-title {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sec-note {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.sec-more {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent-text);
+  transition: color var(--dur) linear;
+}
+
+.sec-more:hover {
+  color: var(--accent-strong);
+}
+
+/* ---- 功能一览（快速扫描） ---- */
+
+.features {
+  margin-top: 72px;
+}
+
+.feat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 14px;
 }
 
-.tools-note {
-  margin: 0;
+.feat-card {
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  transition:
+    border-color var(--dur) linear,
+    transform 300ms var(--ease-out),
+    box-shadow 300ms var(--ease-out);
+}
+
+.feat-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-1);
+}
+
+.feat-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-s);
+  background: var(--glow);
+  color: var(--accent-text);
+  margin-bottom: 14px;
+}
+
+.feat-ico :deep(svg) {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+
+.feat-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.feat-text {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ink-2);
+}
+
+/* ---- 功能详述（图文交替） ---- */
+
+.deep {
+  margin-top: 72px;
+}
+
+.deep-list {
+  display: grid;
+  gap: 20px;
+}
+
+.deep-row {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 36px;
+  align-items: center;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.deep-row.flip .deep-shot {
+  order: 2;
+}
+
+.deep-shot .shot-frame img {
+  width: 100%;
+  max-width: 460px;
+  transition: transform 600ms var(--ease-out);
+}
+
+.deep-shot .shot-frame:hover img {
+  transform: scale(1.015);
+}
+
+.deep-copy .kicker {
+  color: var(--accent-text);
+  margin-bottom: 12px;
+}
+
+.deep-title {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.deep-text {
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--ink-2);
+  max-width: 42em;
+}
+
+/* ---- 快速开始（图文左右） ---- */
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 44px;
+  align-items: center;
+  margin-top: 72px;
+}
+
+.detail-shot .shot-frame img {
+  width: 100%;
+  max-width: 420px;
+}
+
+.detail-copy .kicker {
+  color: var(--accent-text);
+  margin-bottom: 12px;
+}
+
+.detail-text {
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--ink-2);
+  max-width: 46em;
+  margin-top: 14px;
+}
+
+.detail-points {
+  margin-top: 18px;
+  display: grid;
+  gap: 9px;
+}
+
+.detail-points li {
+  position: relative;
+  padding-left: 18px;
   font-size: 13.5px;
-  color: var(--text-tertiary);
+  color: var(--ink-2);
 }
 
-.tools-viewport {
+.detail-points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--accent-text);
+}
+
+/* ---- 内置工具（LED 屏式自动横向滚动） ---- */
+
+.tools {
+  margin-top: 72px;
+}
+
+.tool-rail-wrap {
   overflow: hidden;
-  cursor: grab;
-  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
-  user-select: none;
+  contain: layout paint;
+  /* 两端渐隐，强调"屏幕"感 */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
 }
 
-.tools-viewport:active {
-  cursor: grabbing;
-}
-
-.tools-track {
+.tool-rail {
   display: flex;
+  gap: 12px;
   width: max-content;
-  will-change: transform;
+  padding-bottom: 2px;
+  /* 双份内容 + 位移半宽实现无缝循环；-6px 补两份衔接处的 gap 差 */
+  animation: tool-marquee 48s linear infinite;
 }
 
-.tools-set {
-  display: flex;
-  gap: 16px;
-  padding-right: 16px;
+/* 悬停暂停，便于看清内容 */
+.tool-rail-wrap:hover .tool-rail {
+  animation-play-state: paused;
+}
+
+/* 离屏时完全停住动画，滚动回来再继续 */
+.tool-rail.paused {
+  animation-play-state: paused;
+}
+
+@keyframes tool-marquee {
+  to {
+    transform: translateX(calc(-50% - 6px));
+  }
+}
+
+/* 系统开启减少动态效果时仍保持自动滚动，不切换为手动滚动条 */
+@media (prefers-reduced-motion: reduce) {
+  .tool-rail {
+    animation-name: tool-marquee !important;
+    animation-duration: 48s !important;
+    animation-timing-function: linear !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .tool-rail-wrap {
+    overflow: hidden;
+  }
+
+  .tool-rail-wrap:hover .tool-rail,
+  .tool-rail.paused {
+    animation-play-state: paused !important;
+  }
+}
+
+/* 触屏 / 窄屏改为手动横滑：去掉跑马灯与第二份重复卡片，滑动即可看完全部工具。 */
+@media (hover: none), (max-width: 720px) {
+  .tool-rail-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .tool-rail-wrap::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tool-rail {
+    animation: none;
+    transform: none;
+    padding-right: 16px;
+  }
+
+  .tool-rail.paused {
+    animation: none;
+  }
+
+  .tool-card {
+    width: 172px;
+    scroll-snap-align: start;
+  }
+
+  .tool-card[aria-hidden='true'] {
+    display: none;
+  }
 }
 
 .tool-card {
-  width: 268px;
-  flex: 0 0 268px;
-  padding: 20px 22px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
-  transition: border-color 150ms ease, transform 150ms ease;
+  flex: 0 0 auto;
+  width: 200px;
+  padding: 16px 18px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  transition:
+    border-color var(--dur) linear,
+    transform 300ms var(--ease-out),
+    box-shadow 300ms var(--ease-out);
 }
 
 .tool-card:hover {
-  border-color: var(--accent-border);
+  border-color: var(--line-strong);
   transform: translateY(-2px);
+  box-shadow: var(--shadow-1);
 }
 
 .tool-cat {
-  display: block;
-  font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--ink-3);
+  font-weight: 400;
   margin-bottom: 8px;
 }
 
 .tool-name {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .tool-desc {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--text-secondary);
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--ink-2);
 }
 
-.brief-card {
-  padding: 26px 28px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
+/* ---- 版本记录摘要 ---- */
+
+.recent {
+  margin-top: 72px;
 }
 
-.brief-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-
-.brief-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.text-link {
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--accent-text);
-}
-
-.brief-list {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.brief-empty {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-tertiary);
-}
-
-.cta-panel {
-  position: relative;
-  border-radius: 20px;
-  padding: 52px 32px;
-  background: var(--accent);
-  color: #fff;
-  text-align: center;
+.rel-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
   overflow: hidden;
 }
 
-.cta-title {
-  margin: 0 0 26px;
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.cta-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-}
-
-.btn-cta-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  color: #fff;
-  font-weight: 600;
-  transition: background-color 150ms ease;
-}
-
-.btn-cta-ghost:hover {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.modal-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  background: rgba(15, 23, 42, 0.48);
-  backdrop-filter: blur(3px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-.modal-card {
-  width: min(720px, 100%);
-  max-height: 85vh;
-  overflow-y: auto;
-  padding: 26px 28px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-lg);
-}
-
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.modal-title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.thanks-lede {
-  margin: 12px 0 20px;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.thanks-group {
-  margin-bottom: 18px;
-}
-
-.thanks-group-title {
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.thanks-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.rel-item {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: 96px 190px 104px minmax(0, 1fr);
+  gap: 18px;
+  padding: 16px 24px;
+  align-items: baseline;
 }
 
-.thanks-item {
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
+.rel-item + .rel-item {
+  border-top: 1px solid var(--line);
 }
 
-.thanks-name {
+.rel-item:hover {
+  background: var(--surface-2);
+}
+
+.rel-item .d {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.rel-item .v {
   font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rel-item .s {
+  font-size: 13px;
+  color: var(--ink-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rel-state {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  padding: 20px 24px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.chan {
+  display: inline-block;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.chan.preview {
   color: var(--accent-text);
+  border-color: var(--accent-text);
 }
 
-.thanks-desc {
-  margin: 6px 0 0;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--text-secondary);
+/* ---- 底部行动区 ---- */
+
+.cta {
+  margin-top: 80px;
+  padding: 44px 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  text-align: center;
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 150ms ease;
+.cta-title {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 24px;
 }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+.cta-btns {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---- 响应式 ---- */
+
+@media (min-width: 1440px) {
+  .hero {
+    gap: 56px;
+    padding-top: 80px;
+  }
+
+  .hero-title {
+    font-size: clamp(56px, 4.6vw, 82px);
+    margin-bottom: 24px;
+  }
+
+  .hero-lede {
+    font-size: var(--fs-lead);
+    max-width: 36em;
+    margin-bottom: 34px;
+  }
+
+  .hero-brand img {
+    width: 248px;
+    height: 248px;
+    border-radius: 60px;
+  }
+
+  .feat-grid {
+    gap: 18px;
+  }
+
+  .feat-card {
+    padding: 26px 28px 24px;
+  }
+
+  .deep-row {
+    gap: 44px;
+    padding: 30px;
+  }
+
+  .deep-shot .shot-frame img {
+    max-width: 520px;
+  }
+
+  .detail {
+    gap: 52px;
+  }
+
+  .detail-shot .shot-frame img {
+    max-width: 480px;
+  }
+
+  .features,
+  .deep,
+  .detail,
+  .tools,
+  .recent {
+    margin-top: 88px;
+  }
+
+  .cta {
+    margin-top: 96px;
+    padding: 56px 48px;
+  }
+}
+
+@media (min-width: 1900px) {
+  .hero-brand img {
+    width: 270px;
+    height: 270px;
+    border-radius: 66px;
+  }
+
+  .tool-card {
+    width: 216px;
+  }
 }
 
 @media (max-width: 960px) {
-  .hero,
-  .detail-row,
-  .quickstart {
+  .hero {
     grid-template-columns: 1fr;
     gap: 28px;
+    padding-top: 48px;
   }
 
-  .detail-row.is-flip .detail-copy {
-    order: 1;
+  .hero-brand img {
+    width: 148px;
+    height: 148px;
+    border-radius: 36px;
   }
 
-  .detail-row.is-flip .detail-shot {
-    order: 2;
+  .feat-grid {
+    grid-template-columns: 1fr 1fr;
   }
 
-  .feature-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .deep-row,
+  .detail {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .deep-row.flip .deep-shot {
+    order: 0;
+  }
+
+  .deep-shot .shot-frame img,
+  .detail-shot .shot-frame img {
+    max-width: 100%;
+  }
+
+  .rel-item {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    padding: 14px 18px;
+  }
+
+  .rel-item .s {
+    white-space: normal;
   }
 }
 
-@media (max-width: 640px) {
-  .feature-grid,
-  .thanks-list {
+@media (max-width: 620px) {
+  .feat-grid {
     grid-template-columns: 1fr;
   }
 
-  .quickstart {
-    padding: 22px;
+  .hero {
+    padding-top: 34px;
+    gap: 22px;
   }
 
-  .cta-title {
-    font-size: 25px;
+  .hero-title {
+    font-size: clamp(32px, 10vw, 46px);
+    margin-bottom: 16px;
+  }
+
+  .hero-lede {
+    font-size: 15.5px;
+    line-height: 1.75;
+    margin-bottom: 24px;
+  }
+
+  /* 主按钮独占一行，两个次按钮并排：不再出现第三颗按钮孤零零换行 */
+  .hero-cta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .hero-cta .btn-solid {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  .hero-cta .btn-ghost {
+    justify-content: center;
+    padding: 11px 12px;
+  }
+
+  .hero-brand img {
+    width: 112px;
+    height: 112px;
+    border-radius: 28px;
+  }
+
+  .shot {
+    margin-top: 26px;
+  }
+
+  .features,
+  .deep,
+  .detail,
+  .tools,
+  .recent {
+    margin-top: 54px;
+  }
+
+  .cta {
+    margin-top: 56px;
+    padding: 32px 20px;
+  }
+
+  .sec-title {
+    font-size: 22px;
+  }
+
+  .deep-row {
+    padding: 18px;
+  }
+
+  .hl {
+    padding: 0 10px;
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .hero-cta .btn-ghost {
+    font-size: 13px;
+    padding: 10px 8px;
+    gap: 6px;
+  }
+
+  .feat-card,
+  .deep-row {
+    padding: 16px;
+  }
+
+  .cta {
+    padding: 28px 16px;
   }
 }
 </style>
