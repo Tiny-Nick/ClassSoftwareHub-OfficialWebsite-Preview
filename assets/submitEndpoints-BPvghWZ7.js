@@ -1,0 +1,1 @@
+var e=[`https://api.classsoftwarehub.cn`],t=1e4,n=`csh-submit-endpoint`;function r(){let t=``;try{t=window.localStorage.getItem(n)??``}catch{}return!t||!e.includes(t)?e:[t,...e.filter(e=>e!==t)]}function i(e){try{window.localStorage.setItem(n,e)}catch{}}export{r as n,i as r,t};
