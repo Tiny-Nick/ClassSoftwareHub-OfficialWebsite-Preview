@@ -4,6 +4,7 @@ import App from './App.vue'
 import { initTheme } from './composables/useTheme'
 import { router } from './router'
 import './styles/tokens.css'
+import './styles/new-year.css'
 
 /* 所有 v-reveal 元素共用一个观察器，避免每个区块各建一份 IntersectionObserver */
 let revealObserver: IntersectionObserver | null = null
