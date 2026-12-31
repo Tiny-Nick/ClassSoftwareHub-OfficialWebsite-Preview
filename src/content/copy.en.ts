@@ -568,4 +568,15 @@ export const copyEn: typeof copyZh = {
     backHome: 'Back to home',
     releasesLink: 'View all releases on GitHub',
   },
+  newYear: {
+    bannerText: "A wisp of New Year's light for you: winds rest on mountains, ships find their shore, and each day brings new delight.",
+    ctaKicker: 'New Year Blessing',
+    fireworksBtn: 'Fireworks',
+    dismissAria: 'Dismiss New Year banner',
+    sealText: 'New Year',
+    coupletLeft: 'JOY EVERY DAY',
+    coupletRight: 'LUCK ALL YEAR',
+    fuAria: 'Fu ornament, tap to launch New Year fireworks',
+    fuHint: 'Tap Fu for fireworks',
+  },
 }
