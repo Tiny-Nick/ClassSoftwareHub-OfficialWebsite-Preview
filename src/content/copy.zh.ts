@@ -571,4 +571,15 @@ export const copyZh = {
     backHome: '返回首页',
     releasesLink: '在 GitHub 查看全部发布',
   },
+  newYear: {
+    bannerText: '借新年一缕清光祝君：风遇山止，船到岸停，日日自有新意。',
+    ctaKicker: '新春纳福',
+    fireworksBtn: '放烟花',
+    dismissAria: '收起新春祝福横幅',
+    sealText: '新春',
+    coupletLeft: '万事如意步步高',
+    coupletRight: '一帆风顺年年好',
+    fuAria: '福字装饰，点击绽放新年烟花',
+    fuHint: '点福放烟花',
+  },
 }
