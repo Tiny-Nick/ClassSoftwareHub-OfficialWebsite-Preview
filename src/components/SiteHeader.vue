@@ -1,616 +1,644 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { copy, locale, setLocale } from '../content/copy'
-import { publicUrl } from '../utils/assets'
+import iconUrl from '../assets/icon.png'
+import { copy, locale, locales, setLocale, type Locale } from '../content/copy'
 import { theme, toggleTheme } from '../composables/useTheme'
 
-const route = useRoute()
-const scrolled = ref(false)
-const langOpen = ref(false)
-const langWrap = ref<HTMLElement | null>(null)
-const langBtn = ref<HTMLButtonElement | null>(null)
-const langOptions = [
-  { value: 'zh', label: '简体中文', short: '简' },
-  { value: 'zh-hant', label: '繁體中文', short: '繁' },
-  { value: 'en', label: 'English', short: 'EN' },
-] as const
-const currentLang = computed(
-  () => langOptions.find((item) => item.value === locale.value) ?? langOptions[0],
-)
-let scrollFrame = 0
+interface WebLine {
+  label: string
+  url: string
+  host: string
+}
 
-function chooseLocale(next: (typeof langOptions)[number]['value']): void {
+const route = useRoute()
+const router = useRouter()
+const menuOpen = ref(false)
+const langOpen = ref(false)
+const webOpen = ref(false)
+const scrolled = ref(false)
+const langRef = ref<HTMLElement | null>(null)
+const webRef = ref<HTMLElement | null>(null)
+const langBtnRef = ref<HTMLButtonElement | null>(null)
+
+const activePath = computed(() => (route.path === '/docs' ? '/docs' : route.path))
+
+/* 网页版多线路 */
+function webLine(): WebLine {
+  return Math.random() < 0.5 ? copy.web.lines[0] : copy.web.lines[1]
+}
+
+function openWeb(): void {
+  const line = webLine()
+  window.open(line.url, '_blank', 'noopener,noreferrer')
+}
+
+function webGo(line: WebLine): void {
+  webOpen.value = false
+  window.open(line.url, '_blank', 'noopener,noreferrer')
+}
+
+function webCopy(line: WebLine, ev: MouseEvent): void {
+  ev.preventDefault()
+  ev.stopPropagation()
+  navigator.clipboard?.writeText(line.url).catch(() => {})
+}
+
+const navLinks = computed(() => [
+  { label: copy.nav.home, to: '/' },
+  { label: copy.nav.download, to: '/download' },
+  { label: copy.nav.changelog, to: '/changelog' },
+  { label: copy.nav.docs, to: '/docs' },
+  { label: copy.nav.github, to: '/github' },
+])
+
+function linkClass(to: string): string {
+  if (to === '/') {
+    return activePath.value === '/' ? 'is-active' : ''
+  }
+  return activePath.value.startsWith(to) ? 'is-active' : ''
+}
+
+function closeMenus(): void {
+  menuOpen.value = false
+  langOpen.value = false
+  webOpen.value = false
+}
+
+function onScroll(): void {
+  scrolled.value = window.scrollY > 8
+}
+
+function onKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    langOpen.value = false
+    webOpen.value = false
+    menuOpen.value = false
+    langBtnRef.value?.focus()
+  }
+}
+
+function onPointerDown(e: PointerEvent): void {
+  const target = e.target as Node | null
+  if (!target) return
+  if (langOpen.value && langRef.value && !langRef.value.contains(target)) {
+    langOpen.value = false
+  }
+  if (webOpen.value && webRef.value && !webRef.value.contains(target)) {
+    webOpen.value = false
+  }
+}
+
+function pickLocale(next: Locale): void {
   setLocale(next)
   langOpen.value = false
 }
 
-function onDocPointerDown(event: PointerEvent): void {
-  if (!langOpen.value) return
-  if (langWrap.value && !langWrap.value.contains(event.target as Node)) langOpen.value = false
-}
-
-function onDocKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && langOpen.value) {
-    langOpen.value = false
-    langBtn.value?.focus()
+function go(href: string): void {
+  closeMenus()
+  if (href.startsWith('/#')) {
+    const id = href.slice(2)
+    router.push({ path: '/', hash: `#${id}` })
+  } else {
+    router.push(href)
   }
-}
-
-function onScroll() {
-  if (scrollFrame) return
-  scrollFrame = requestAnimationFrame(() => {
-    scrollFrame = 0
-    const next = window.scrollY > 8
-    if (next !== scrolled.value) scrolled.value = next
-  })
 }
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
-  document.addEventListener('pointerdown', onDocPointerDown)
-  document.addEventListener('keydown', onDocKeydown)
-})
-onUnmounted(() => {
-  window.removeEventListener('scroll', onScroll)
-  document.removeEventListener('pointerdown', onDocPointerDown)
-  document.removeEventListener('keydown', onDocKeydown)
-  if (scrollFrame) cancelAnimationFrame(scrollFrame)
+  document.addEventListener('keydown', onKeydown)
+  document.addEventListener('pointerdown', onPointerDown)
+  onScroll()
 })
 
-/* 圆从按钮中心扩散，视线落点就是过渡起点 */
-function onToggleTheme(event: MouseEvent): void {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  toggleTheme({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
-}
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll)
+  document.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('pointerdown', onPointerDown)
+})
 </script>
 
 <template>
-  <header class="site-head" :class="{ scrolled }">
-    <div class="wrap head-row">
-      <RouterLink :to="{ name: 'home' }" class="mark">
-        <img
-          class="mark-ico"
-          :src="publicUrl('/brand/app-icon.png')"
-          alt=""
-          width="26"
-          height="26"
-        />
-        <span class="mark-name">{{ copy.app.name }}</span>
-        <span class="mark-sub">{{ copy.app.subtitle }}</span>
+  <header class="site-header" :class="{ 'is-scrolled': scrolled }">
+    <div class="header-inner">
+      <RouterLink to="/" class="brand" :aria-label="copy.app.name" @click="closeMenus">
+        <img class="brand-icon" :src="iconUrl" :alt="copy.hero.iconAlt" width="28" height="28" />
+        <span class="brand-text">{{ copy.app.name }}</span>
+        <span class="ny-seal">{{ copy.newYear.sealText }}</span>
       </RouterLink>
 
-      <nav class="nav" :aria-label="copy.nav.mainAria">
-        <RouterLink :to="{ name: 'home' }" class="lnk" exact-active-class="on">{{ copy.nav.home }}</RouterLink>
-        <RouterLink :to="{ name: 'download' }" class="lnk" active-class="on">{{ copy.nav.download }}</RouterLink>
-        <RouterLink :to="{ name: 'github' }" class="lnk" active-class="on">{{ copy.nav.github }}</RouterLink>
-        <a class="lnk" :class="{ on: route.name === 'docs' }" :href="copy.docsSite.url" rel="noopener"
-          >{{ copy.nav.docs }}<span class="lnk-ext" aria-hidden="true">↗</span></a
+      <nav class="desktop-nav" :aria-label="copy.nav.mainAria">
+        <RouterLink
+          v-for="item in navLinks"
+          :key="item.to"
+          :to="item.to"
+          class="nav-link"
+          :class="linkClass(item.to)"
         >
-        <RouterLink :to="{ name: 'changelog' }" class="lnk" active-class="on">{{ copy.nav.changelog }}</RouterLink>
+          {{ item.label }}
+        </RouterLink>
       </nav>
 
-      <div class="head-actions">
-        <button
-          type="button"
-          class="theme"
-          :aria-label="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
-          :title="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark"
-          @click="onToggleTheme"
+      <div class="header-actions">
+        <a
+          class="qq-group-btn"
+          :href="copy.nav.qqGroupUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="copy.nav.qqGroup"
         >
-          <!-- 图标只做视觉提示：深色下显示太阳（点击回到浅色），浅色下显示月亮 -->
-          <svg
-            v-if="theme === 'dark'"
-            class="theme-ico"
-            viewBox="0 0 24 24"
-            width="15"
-            height="15"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6" />
-            <path
-              d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20" />
+            <circle cx="10" cy="7.5" r="3.5" />
+            <path d="M21 20v-1.5a4 4 0 0 0-2.7-3.8" />
+            <path d="M15.5 4.3a3.5 3.5 0 0 1 0 6.4" />
           </svg>
-          <svg v-else class="theme-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-            <path
-              d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.7 8.7 0 1 0 10.7 10.7Z"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linejoin="round"
-            />
+          <span class="qq-group-label">{{ copy.nav.qqGroup }}</span>
+        </a>
+
+        <!-- 语言下拉：点击按钮展开，选择后切换 -->
+        <div ref="langRef" class="lang-dropdown">
+          <button
+            ref="langBtnRef"
+            type="button"
+            class="ghost-btn lang-trigger"
+            aria-haspopup="menu"
+            :aria-expanded="langOpen"
+            :aria-label="copy.nav.languageSwitch"
+            @click="langOpen = !langOpen; webOpen = false"
+          >
+            <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="7.2" />
+              <ellipse cx="10" cy="10" rx="3.2" ry="7.2" />
+              <path d="M3 10h14" />
+            </svg>
+            <span class="lang-current">{{ locales.find((l) => l.value === locale)?.label }}</span>
+            <svg class="chev" :class="{ up: langOpen }" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 4.5l3 3 3-3" />
+            </svg>
+          </button>
+          <Transition name="pop">
+            <div v-if="langOpen" class="lang-menu" role="menu" :aria-label="copy.nav.languageSwitch">
+              <button
+                v-for="item in locales"
+                :key="item.value"
+                type="button"
+                role="menuitemradio"
+                :aria-checked="locale === item.value"
+                class="lang-item"
+                :class="{ active: locale === item.value }"
+                @click="pickLocale(item.value)"
+              >
+                <span>{{ item.label }}</span>
+                <svg v-if="locale === item.value" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 7.2l2.6 2.6L11 4.4" />
+                </svg>
+              </button>
+            </div>
+          </Transition>
+        </div>
+
+        <button type="button" class="icon-btn" :aria-label="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark" :title="theme === 'dark' ? copy.nav.themeToLight : copy.nav.themeToDark" @click="toggleTheme">
+          <svg v-if="theme === 'dark'" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <circle cx="10" cy="10" r="3.6" />
+            <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" />
+          </svg>
+          <svg v-else viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16.2 12.2A6.8 6.8 0 0 1 7.8 3.8a6.8 6.8 0 1 0 8.4 8.4z" />
           </svg>
         </button>
 
-        <div ref="langWrap" class="lang-wrap">
-          <button
-            ref="langBtn"
-            type="button"
-            class="lang"
-            :aria-label="copy.nav.languageSwitch"
-            :title="copy.nav.languageSwitch"
-            aria-haspopup="menu"
-            :aria-expanded="langOpen"
-            @click="langOpen = !langOpen"
-          >
-            <span>{{ currentLang.short }}</span>
-            <svg class="lang-caret" viewBox="0 0 10 6" width="8" height="5" aria-hidden="true">
-              <path
-                d="M1 1l4 4 4-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
+        <div ref="webRef" class="web-dropdown">
+          <button type="button" class="web-btn" aria-haspopup="true" :aria-expanded="webOpen" @click="webOpen = !webOpen; langOpen = false">
+            <span>{{ copy.hero.webAction }}</span>
+            <svg class="chev" :class="{ up: webOpen }" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 4.5l3 3 3-3" />
             </svg>
           </button>
-
-          <div v-if="langOpen" class="lang-menu" role="menu">
-            <button
-              v-for="item in langOptions"
-              :key="item.value"
-              type="button"
-              class="lang-item"
-              :class="{ on: locale === item.value }"
-              role="menuitemradio"
-              :aria-checked="locale === item.value"
-              @click="chooseLocale(item.value)"
-            >
-              <span>{{ item.label }}</span>
-              <span v-if="locale === item.value" class="lang-check" aria-hidden="true">✓</span>
-            </button>
-          </div>
+          <Transition name="pop">
+            <div v-if="webOpen" class="web-menu" role="menu">
+              <p class="web-menu-hint">{{ copy.web.lines[0].label }} / {{ copy.web.lines[1].label }}</p>
+              <div v-for="line in copy.web.lines" :key="line.label" class="web-line-row">
+                <button type="button" class="web-line-btn" role="menuitem" @click="webGo(line)">
+                  <span class="web-line-label">{{ line.label }}</span>
+                  <span class="web-line-host">{{ line.host }}</span>
+                </button>
+                <button type="button" class="web-copy-btn" aria-label="Copy link" title="Copy" @click="webCopy(line, $event)">
+                  <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
+                    <rect x="5" y="5" width="8" height="8" rx="1.5" />
+                    <path d="M11 5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5.5A1.5 1.5 0 0 0 4 11h1" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </Transition>
         </div>
 
-        <a class="qq" :href="copy.nav.qqGroupUrl" target="_blank" rel="noopener">
-          {{ copy.nav.qqGroup }}
-        </a>
+        <button type="button" class="icon-btn menu-toggle" :aria-expanded="menuOpen" aria-label="Menu" @click="menuOpen = !menuOpen; langOpen = false">
+          <svg v-if="!menuOpen" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M3.5 6h13M3.5 10h13M3.5 14h13" />
+          </svg>
+          <svg v-else viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
       </div>
     </div>
+
+    <Transition name="drop">
+      <nav v-if="menuOpen" class="mobile-nav" :aria-label="copy.nav.mainAria">
+        <button v-for="item in navLinks" :key="item.to" type="button" class="mobile-link" :class="linkClass(item.to)" @click="go(item.to)">
+          {{ item.label }}
+        </button>
+        <div class="mobile-web-links">
+          <button v-for="line in copy.web.lines" :key="line.label" type="button" class="mobile-web-btn" @click="webGo(line)">
+            {{ copy.hero.webAction }} · {{ line.label }}
+          </button>
+        </div>
+        <a class="mobile-link" :href="copy.nav.qqGroupUrl" target="_blank" rel="noopener noreferrer" @click="closeMenus">
+          {{ copy.nav.qqGroup }}
+        </a>
+        <div class="mobile-langs">
+          <button v-for="item in locales" :key="item.value" type="button" class="lang-chip" :class="{ active: locale === item.value }" @click="pickLocale(item.value)">
+            {{ item.label }}
+          </button>
+        </div>
+      </nav>
+    </Transition>
   </header>
 </template>
 
 <style scoped>
-.site-head {
-  border-bottom: 1px solid var(--line);
-  background: var(--paper);
+.site-header {
   position: sticky;
   top: 0;
   z-index: 20;
-  transition: box-shadow var(--dur-fast) var(--ease-out);
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  transition: box-shadow 160ms ease, background-color 160ms ease;
 }
 
-.site-head.scrolled {
-  box-shadow: var(--shadow-1);
+.site-header.is-scrolled {
+  box-shadow: var(--shadow-sm);
 }
 
-.head-row {
+.header-inner {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 60px;
   display: flex;
   align-items: center;
-  gap: 28px;
-  padding-top: 12px;
-  padding-bottom: 12px;
+  gap: 24px;
 }
 
-.mark {
-  display: flex;
+.brand {
+  display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
-}
-
-.mark-ico {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
-  border-radius: 6px;
-  display: block;
-}
-
-.mark-name {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  white-space: nowrap;
+  color: var(--text-primary);
+  flex-shrink: 0;
 }
 
-.mark-sub {
-  font-size: 12px;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  box-shadow: var(--icon-ring);
 }
 
-.nav {
+.desktop-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
+  gap: 2px;
+  margin-right: auto;
 }
 
-.lnk {
+.nav-link {
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
   font-size: 13.5px;
-  color: var(--ink-2);
-  padding: 6px 12px;
-  border-radius: var(--radius-s);
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background-color 120ms linear, color 120ms linear;
+}
+
+.nav-link:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.nav-link.is-active {
+  color: var(--accent-text);
+  font-weight: 600;
+  background: var(--accent-soft);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qq-group-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
-  transition:
-    color var(--dur) linear,
-    background-color var(--dur) linear;
+  transition: background-color 120ms linear, color 120ms linear, border-color 120ms linear;
 }
 
-.lnk:hover {
-  color: var(--ink);
-  background: var(--surface-2);
+.qq-group-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
-.lnk.on {
-  color: var(--ink);
-  font-weight: 600;
-  background: var(--surface-2);
-}
-
-/* 页头外链的跳转提示：与站内导航区分，不额外占位 */
-.lnk-ext {
-  font-size: 11px;
-  margin-left: 2px;
-  color: var(--ink-3);
-}
-
-.lnk:hover .lnk-ext {
-  color: var(--ink-2);
-}
-
-/* 右侧操作控件共用同一间距与高度，视觉上成一排 */
-.head-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: 4px;
-  flex: 0 0 auto;
-}
-
-.theme {
+.ghost-btn,
+.icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition:
-    color var(--dur) linear,
-    border-color var(--dur) linear,
-    background-color var(--dur) linear,
-    transform var(--dur-fast) var(--ease-out);
+  gap: 5px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background-color 120ms linear, color 120ms linear;
 }
 
-.theme:hover {
-  color: var(--ink);
-  border-color: var(--accent-text);
-  background: var(--surface-2);
+.ghost-btn {
+  padding: 0 10px;
 }
 
-.theme-ico {
-  display: block;
+.icon-btn {
+  width: 32px;
 }
 
-.lang {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  transition:
-    color var(--dur) linear,
-    border-color var(--dur) linear,
-    background-color var(--dur) linear,
-    transform var(--dur-fast) var(--ease-out);
+.ghost-btn:hover,
+.icon-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
-/* 按压先给一个即时反馈，不必等扩散动画起步 */
-.theme:active,
-.lang:active {
-  transform: scale(0.92);
+.chev {
+  transition: transform 150ms ease;
 }
 
-.lang:hover,
-.lang[aria-expanded='true'] {
-  color: var(--ink);
-  border-color: var(--accent-text);
-  background: var(--surface-2);
-}
-
-.lang-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.lang-caret {
-  display: block;
-  transition: transform var(--dur) var(--ease-out);
-}
-
-.lang[aria-expanded='true'] .lang-caret {
+.chev.up {
   transform: rotate(180deg);
 }
 
-/* 语言下拉：列出可选语言，点选后立即切换 */
-.lang-menu {
+.lang-dropdown,
+.web-dropdown {
+  position: relative;
+}
+
+.lang-menu,
+.web-menu {
   position: absolute;
-  top: calc(100% + 8px);
   right: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 148px;
+  top: calc(100% + 6px);
+  min-width: 168px;
   padding: 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+  z-index: 30;
 }
 
 .lang-item {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  width: 100%;
   padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--ink-2);
-  font-family: inherit;
+  border-radius: var(--radius-sm);
   font-size: 13px;
-  line-height: 1.4;
+  color: var(--text-primary);
   text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color var(--dur) linear,
-    background-color var(--dur) linear;
 }
 
 .lang-item:hover {
-  color: var(--ink);
-  background: var(--surface-2);
+  background: var(--bg-subtle);
 }
 
-.lang-item.on {
-  color: var(--ink);
-  font-weight: 600;
-  background: var(--surface-2);
-}
-
-.lang-check {
+.lang-item.active {
   color: var(--accent-text);
-  font-size: 12px;
+  font-weight: 600;
 }
 
-/* 页头最右侧的 QQ 群入口：与切换按钮同高同间距 */
-.qq {
+.web-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background-color 120ms linear;
+}
+
+.web-btn:hover {
+  background: var(--accent-hover);
+}
+
+.web-menu {
+  width: 244px;
+  padding: 6px;
+}
+
+.web-menu-hint {
+  margin: 2px 6px 6px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+
+.web-line-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.web-line-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.web-line-btn:hover {
+  background: var(--bg-subtle);
+}
+
+.web-line-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.web-line-host {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+
+.web-copy-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  padding: 0 11px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  flex: 0 0 auto;
-  transition:
-    color var(--dur) linear,
-    border-color var(--dur) linear,
-    background-color var(--dur) linear,
-    transform var(--dur-fast) var(--ease-out);
+  color: var(--text-secondary);
 }
 
-.qq:hover {
-  color: var(--ink);
-  border-color: var(--accent-text);
-  background: var(--surface-2);
+.web-copy-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
-.qq:active {
-  transform: scale(0.92);
+.menu-toggle {
+  display: none;
 }
 
-@media (max-width: 1080px) {
-  .head-row {
-    gap: 18px;
-  }
-
-  .lnk {
-    padding: 6px 10px;
-  }
+.mobile-nav {
+  display: none;
 }
 
-@media (max-width: 900px) {
-  .mark-sub {
-    display: none;
-  }
+.pop-enter-active,
+.pop-leave-active {
+  transition: opacity 130ms ease, transform 130ms ease;
 }
 
-@media (max-width: 820px) {
-  .head-row {
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    padding-top: 8px;
-    padding-bottom: 4px;
-  }
+.pop-enter-from,
+.pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
 
-  .mark-sub {
+@media (max-width: 960px) {
+  .desktop-nav {
     display: none;
   }
 
-  .mark-ico {
-    width: 24px;
-    height: 24px;
-    flex-basis: 24px;
-  }
-
-  .mark-name {
-    font-size: 15px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .nav {
-    order: 3;
-    width: calc(100% + 12px);
-    margin-left: -6px;
-    gap: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .lnk {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    padding: 7px 9px;
-    font-size: 12.5px;
-    flex: 0 0 auto;
-  }
-
-  .head-actions {
+  .header-actions {
     margin-left: auto;
-    gap: 8px;
   }
 
-  .theme {
+  .qq-group-label {
+    display: none;
+  }
+
+  .qq-group-btn {
     width: 32px;
-    height: 32px;
+    padding: 0;
+    justify-content: center;
   }
 
-  .lang,
-  .qq {
-    height: 32px;
+  .menu-toggle {
+    display: inline-flex;
   }
 
-  .lang {
-    padding: 0 8px;
+  .mobile-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 20px 14px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
   }
 
-  .qq {
-    padding: 0 8px;
-    font-size: 12px;
-  }
-
-  /* 滚下去以后页头收紧一层，把画面还给内容 */
-  .scrolled .head-row {
-    padding-top: 6px;
-    padding-bottom: 2px;
-    gap: 2px 12px;
-  }
-
-  .scrolled .lnk {
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
-}
-
-@media (max-width: 380px) {
-  .head-row {
-    gap: 4px 6px;
-  }
-
-  .mark {
-    flex: 1 1 auto;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .mark-ico {
-    width: 22px;
-    height: 22px;
-    flex-basis: 22px;
-  }
-
-  .mark-name {
+  .mobile-link {
+    text-align: left;
+    padding: 9px 10px;
+    border-radius: var(--radius-sm);
     font-size: 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: var(--text-primary);
   }
 
-  .head-actions {
+  .mobile-link:hover {
+    background: var(--bg-subtle);
+  }
+
+  .mobile-link.is-active {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  .mobile-web-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .mobile-web-btn {
+    padding: 9px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .mobile-langs {
+    display: flex;
     gap: 6px;
+    margin-top: 8px;
   }
 
-  .theme {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-  }
-
-  .lang,
-  .qq {
-    height: 30px;
-  }
-
-  .lang {
-    padding: 0 6px;
-  }
-
-  .qq {
-    padding: 0 6px;
-    font-size: 11px;
-  }
-
-  .nav {
-    width: calc(100% + 8px);
-    margin-left: -4px;
-  }
-
-  .lnk {
-    padding: 7px 8px;
+  .lang-chip {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default);
     font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .lang-chip.active {
+    border-color: var(--accent);
+    color: var(--accent-text);
+    background: var(--accent-soft);
   }
 }
 
-@media (max-width: 340px) {
-  .mark-name {
-    font-size: 13px;
+@media (max-width: 560px) {
+  .header-inner {
+    padding: 0 14px;
+    gap: 10px;
   }
 
-  .qq {
-    padding: 0 5px;
-    font-size: 10.5px;
+  .brand-text {
+    font-size: 14px;
+  }
+
+  .lang-trigger {
+    padding: 0 6px;
+  }
+
+  .lang-current,
+  .web-btn .chev {
+    display: none;
   }
 }
 </style>
