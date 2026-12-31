@@ -78,6 +78,7 @@ function onToggleTheme(event: MouseEvent): void {
           height="26"
         />
         <span class="mark-name">{{ copy.app.name }}</span>
+        <span class="ny-seal">{{ copy.newYear.sealText }}</span>
         <span class="mark-sub">{{ copy.app.subtitle }}</span>
       </RouterLink>
 
